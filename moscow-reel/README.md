@@ -1,0 +1,20 @@
+# يوم في موسكو
+
+A 48-second vertical reel (1080×1920, 30 fps) cut from 21 photos and 5 clips.
+
+- `render.py`: shot list, camera moves, colour grade, transitions and Arabic titles
+- `music.py`: synthesizes the original 100 BPM soundtrack
+- `build.sh`: stabilizes the clips, renders in four parallel parts and exports `moscow_reel.mp4`
+- `fonts/`: Aref Ruqaa and El Messiri, under the SIL Open Font License
+
+The original photos and clips, and the finished video, are not in this repository.
+
+## Build
+
+Needs ffmpeg with vidstab, and Pillow with Raqm support for the Arabic text.
+
+    pip install -r requirements.txt
+    MEDIA_DIR=/path/to/originals ./build.sh
+
+The media files must keep the names used in `render.py` and `build.sh`.
+Preview single frames with `python render.py p preview.jpg 60 600 1400` once the clips are prepared.

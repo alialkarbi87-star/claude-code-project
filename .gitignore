@@ -1,0 +1,20 @@
+# secrets
+.env*
+*.pem
+*.key
+# personal media and rendered output
+media/
+*.mp4
+*.mov
+*.wav
+*.jpg
+*.jpeg
+*.png
+# build intermediates
+fr/
+*.trf
+l.txt
+# python
+__pycache__/
+v/
+.venv/
