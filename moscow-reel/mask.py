@@ -8,7 +8,8 @@ def run(im):
     m=net.run(None,{n:x})[0][0,0];m=(m-m.min())/(m.max()-m.min())
     return cv2.resize(m,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_CUBIC)
 for k,(x0,y0,x1,y1) in {'fd45a8e0':(330,960,960,2000),'9e1f57b0':(260,1010,840,2000)}.items():
-    im=cv2.imread(f'{media}/{k}-image.jpg');c=im[y0:y1,x0:x1];p=run(c)
+    im=cv2.imread(f'{media}/{k}-image.jpg');q=im.shape[1]/1125
+    x0,y0,x1,y1=[int(v*q) for v in (x0,y0,x1,y1)];c=im[y0:y1,x0:x1];p=run(c)
     # refine the edge with GrabCut
     g=np.full(p.shape,cv2.GC_PR_FGD,np.uint8);g[p<.5]=cv2.GC_PR_BGD
     k5=np.ones((23,23),np.uint8);g[cv2.erode((p>.6).astype(np.uint8),k5)>0]=cv2.GC_FGD

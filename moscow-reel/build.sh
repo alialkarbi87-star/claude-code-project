@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Usage: MEDIA_DIR=/path/to/originals [REEL=short] ./build.sh
+# Usage: MEDIA_DIR=/path/to/originals [REEL=short [REEL_LANG=en]] ./build.sh
 # Builds moscow_reel.mp4 (48 s) or, with REEL=short, moscow_reel_30s.mp4.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MEDIA_DIR="${MEDIA_DIR:-media}"
 PY="${PYTHON:-python3}"
-if [ "${REEL:-}" = short ]; then PART=225 OUT=moscow_reel_30s.mp4; else PART=360 OUT=moscow_reel.mp4; fi
+if [ "${REEL:-}" = short ]; then PART=225 OUT="moscow_reel_30s${REEL_LANG:+_$REEL_LANG}.mp4"; else PART=360 OUT=moscow_reel.mp4; fi
 export REEL="${REEL:-}"
 
 prep() { # name file start duration speed stabilize

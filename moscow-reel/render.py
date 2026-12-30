@@ -147,13 +147,21 @@ def put(o,m,yc,a,col=(.90,.965,1.),rise=0,blur=0):
     sd=cv2.resize(cv2.GaussianBlur(cv2.resize(L,(W//4,H//4)),(0,0),7),(W,H))[...,None]
     o=o*(1-np.clip(sd*1.1,0,.6)*a);L=L[...,None]*a
     return o*(1-L)+L*np.array(col,np.float32)
+EN=SHORT and os.environ.get('REEL_LANG')=='en'
+def caps(txt,width,h=None,bottom=None): # Anton line fitted to a width; returns mask and cap height
+    F=ImageFont.truetype('fonts/Anton-Regular.ttf',200);F=ImageFont.truetype('fonts/Anton-Regular.ttf',int(200*width/F.getlength(txt)))
+    x0,y0,x1,y1=F.getbbox(txt);c=y1-y0;h=h or int(c*1.6)
+    y=(h-c)/2 if bottom is None else h/2+bottom*c-125-c     # bottom: share of the letters below the head top
+    im=Image.new('L',(W,h));ImageDraw.Draw(im).text((W/2-(x0+x1)/2,y-y0),txt,font=F,fill=255)
+    return np.asarray(im).astype(np.float32)/255,c
 def tag(txt): # location pill with a pin
     F=ImageFont.truetype('fonts/ElMessiri.ttf',60,layout_engine=ImageFont.Layout.RAQM);F.set_variation_by_axes([700])
-    k=2;tw=F.getlength(txt,direction='rtl',language='ar');w,h=int(tw+150),112
+    D=dict(direction='ltr') if EN else dict(direction='rtl',language='ar')
+    k=2;tw=F.getlength(txt,**D);w,h=int(tw+150),112
     A=Image.new('L',(w*k,h*k));ImageDraw.Draw(A).rounded_rectangle((0,0,w*k-1,h*k-1),h*k//2,fill=255);A=A.resize((w,h),3)
-    B=Image.new('L',(w*k,h*k));d=ImageDraw.Draw(B);cx,cy=(w-62)*k,48*k
+    B=Image.new('L',(w*k,h*k));d=ImageDraw.Draw(B);cx,cy=(62 if EN else w-62)*k,48*k
     d.ellipse((cx-19*k,cy-19*k,cx+19*k,cy+19*k),fill=255);d.polygon([(cx-17*k,cy+9*k),(cx+17*k,cy+9*k),(cx,cy+38*k)],fill=255);d.ellipse((cx-7*k,cy-7*k,cx+7*k,cy+7*k),fill=0);B=B.resize((w,h),3)
-    ImageDraw.Draw(B).text(((w-92)/2+6,h/2),txt,font=F,fill=255,anchor='mm',direction='rtl',language='ar')
+    ImageDraw.Draw(B).text(((w+92)/2-6 if EN else (w-92)/2+6,h/2),txt,font=F,fill=255,anchor='mm',**D)
     return np.asarray(A)/255.,np.asarray(B)/255.
 def pill(o,ab,yc,t): # t: frames since the shot began; pops in with a slight overshoot
     if t<0:return o
@@ -165,14 +173,17 @@ def pill(o,ab,yc,t): # t: frames since the shot began; pops in with a slight ove
 @functools.lru_cache(2)
 def cut(k):return cv2.imread(f'masks/{k}.png',0).astype(np.float32)/255
 def behind(o,s,p,m,top,a,z,sub=None,sa=0): # big word locked to the head, person in front
-    C=cut(s[1]);h,w=C.shape;M=cam(s,p,h,w);yh=M[1,1]*top+M[1,2]
+    C=cut(s[1]);h,w=C.shape;M=cam(s,p,h,w);yh=M[1,1]*top*(w/1125 if EN else 1)+M[1,2]
     L=cv2.warpAffine(m,np.array([[z,0,W/2*(1-z)],[0,z,yh-z*m.shape[0]/2+125]]),(W,H))
     q=cv2.warpAffine(C,M,(W,H),flags=cv2.INTER_LINEAR)
     L=(L*(1-q)*a)[...,None];sd=(cv2.blur(L[...,0],(61,61))*(1-q))[...,None]
     o=o*(1-.5*sd);o=o*(1-L)+L*np.array([.92,.97,1.],np.float32)
-    return put(o,sub,yh-200,sa) if sub is not None else o
+    return put(o,sub,yh-(SUBY if EN else 200),sa) if sub is not None else o
 def fade(f,a,b,i=16,u=14):return sm((f-a)/i)*sm((b-f)/u)
-TG=dict(zip(LAB,map(tag,('الكرملين','مسرح البولشوي','الساحة الحمراء')))) if SHORT else {}
+TG=dict(zip(LAB,map(tag,('Kremlin','Bolshoi Theatre','Red Square') if EN else ('الكرملين','مسرح البولشوي','الساحة الحمراء')))) if SHORT else {}
+if EN:
+    T1,_=caps('A DAY IN MOSCOW',860);T2=en('NEW YEAR 2027',50,14)
+    BIG,_c=caps('MOSCOW',900,1100,.22);SHITA,_=caps('WINTER',860,1100,.22);E2=en('NEW YEAR 2027',58,14);SUBY=int(.78*_c+75)
 def frame(f):
     j=max(k for k in range(len(S)) if ST[k]<=f);i=f-ST[j];rem=ST[j+1]-f
     o=content(j,f)

@@ -6,7 +6,7 @@ A 48-second vertical reel (1080×1920, 30 fps) cut from 21 photos and 5 clips, p
 - `music.py`: synthesizes the original 100 BPM soundtrack
 - `mask.py`: cuts out the person so big titles can sit behind them (30-second cut)
 - `build.sh`: stabilizes the clips, renders in four parallel parts and exports `moscow_reel.mp4`
-- `fonts/`: Aref Ruqaa and El Messiri, under the SIL Open Font License
+- `fonts/`: Aref Ruqaa, El Messiri and Anton, under the SIL Open Font License
 
 The original photos and clips, and the finished video, are not in this repository.
 
@@ -17,7 +17,7 @@ Needs ffmpeg with vidstab, and Pillow with Raqm support for the Arabic text.
     pip install -r requirements.txt
     MEDIA_DIR=/path/to/originals ./build.sh
 
-Add `REEL=short` to build the 30-second version, a faster cut in the Reels/TikTok style.
+Add `REEL=short` to build the 30-second version, a faster cut in the Reels/TikTok style. Add `REEL_LANG=en` as well for English titles.
 
 The media files must keep the names used in `render.py` and `build.sh`.
 Preview single frames with `python render.py p preview.jpg 60 600 1400` once the clips are prepared.
