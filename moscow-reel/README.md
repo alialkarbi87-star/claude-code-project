@@ -1,9 +1,10 @@
 # يوم في موسكو
 
-A 48-second vertical reel (1080×1920, 30 fps) cut from 21 photos and 5 clips.
+A 48-second vertical reel (1080×1920, 30 fps) cut from 21 photos and 5 clips, plus a 30-second cut.
 
 - `render.py`: shot list, camera moves, colour grade, transitions and Arabic titles
 - `music.py`: synthesizes the original 100 BPM soundtrack
+- `mask.py`: cuts out the person so big titles can sit behind them (30-second cut)
 - `build.sh`: stabilizes the clips, renders in four parallel parts and exports `moscow_reel.mp4`
 - `fonts/`: Aref Ruqaa and El Messiri, under the SIL Open Font License
 
@@ -15,6 +16,8 @@ Needs ffmpeg with vidstab, and Pillow with Raqm support for the Arabic text.
 
     pip install -r requirements.txt
     MEDIA_DIR=/path/to/originals ./build.sh
+
+Add `REEL=short` to build the 30-second version, a faster cut in the Reels/TikTok style.
 
 The media files must keep the names used in `render.py` and `build.sh`.
 Preview single frames with `python render.py p preview.jpg 60 600 1400` once the clips are prepared.

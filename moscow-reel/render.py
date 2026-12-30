@@ -29,12 +29,27 @@ S=[('v','tunnel',6,'day',1.0),('v','flowers',3,'day',1.0),
 ('s','ec9377c2',2,(480,1050,900),(500,1080,740),'night',1.05),
 ('v','carousel',8,'night',1.08),
 ('s','fd45a8e0',8,(602,940,945),(622,1090,740),'night',1.05)]
+SHORT=os.environ.get('REEL')=='short'
+if SHORT: # 30 s cut: (shot, beats)
+    K={s[1]:s for s in S}
+    CUT=[('carousel',1),('3d4fdcd1',.5),('9e1f57b0',.5),('b081872c',.5),('car',.5),('ec2792d1',.5),('664d1882',.5),
+        ('tunnel',4),
+        ('flowers',1),('car',2),('9e1f57b0',3),('0d43927f',1),('2d2d935a',1),('7281bcb3',1),('a2a455cc',1),('404b1279',1),('36b39b03',1),
+        ('5129f9e1',2),('b081872c',2),('664d1882',1),('7f610238',2),('88b882a4',1),('0b631cc2',1),('busker',2),('1b3300f7',1),
+        ('f2029433',1),('38bcd555',.5),('ec2792d1',.5),('3d4fdcd1',1),('2ae6b1d8',1),('ec9377c2',2),('carousel',6),('fd45a8e0',6)]
+    K['2ae6b1d8']=('s','2ae6b1d8',2,(562,1150,1080),(545,1420,860),'night',1.05)
+    S=[(K[k][0],k,n)+K[k][3:] for k,n in CUT]
+    S=[s[:3]+((1300,562,632),(720,562,632))+s[5:] if s[1]=='7f610238' else s for s in S]
 ST=[];b=0
-for s in S:ST.append(b*BF);b+=s[2]
-TOT=b*BF;ST.append(TOT);assert TOT==1440,TOT
+for s in S:ST.append(round(b*BF));b+=s[2]
+TOT=round(b*BF);ST.append(TOT);assert TOT==(900 if SHORT else 1440),TOT
 XF={1:14,2:14,25:16}                      # crossfades into shot
 WHIP={6:1,8:-1,13:1,15:-1,17:1,18:-1}     # whip pans
 ZOOM={3,9,14,19,20,21,22,23,24}           # zoom punches
+FLASH=(3,13,24);LAB=(11,12,24);END=25;TI=(18,34,106);TE=(40,54,34);LU=8
+if SHORT:
+    XF={};WHIP={9:1,12:-1,15:1,20:1,22:-1,24:1};ZOOM={1,3,5,7,10,13,17,19,25,26,27,28,30,31}
+    FLASH=(7,8,17,25,31);LAB=(17,18,31);END=32;TI=(76,88,140);TE=(8,24,10);LU=2
 yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
 VIG=(1-.24*np.clip((((xx-W/2)/(W*.75))**2+((yy-H/2)/(H*.68))**2),0,1.6)**1.4)[...,None].astype(np.float32)
 @functools.lru_cache(3)
@@ -45,16 +60,17 @@ def src(k):
     tw=cv2.GaussianBlur(cv2.dilate(tw,np.ones((3,3))),(0,0),1.5)
     im=np.clip(im+.35*(im-cv2.GaussianBlur(im,(0,0),1.6)),0,1)
     return im,tw
-def still(s,p,t):
-    im,tw=src(s[1]);h,w=im.shape[:2]
+def cam(s,p,h,w):
     a,b=np.array(s[3],float),np.array(s[4],float)
-    e=.7*p+.3*(1-(1-min(max(p,0),1))**4)
+    q=1-(1-min(max(p,0),1))**4;e=.42*p+.58*q if SHORT else .7*p+.3*q
     c=a+(b-a)*e
     # widths interpolate geometrically so the push feels constant
     ww=a[2]*(b[2]/a[2])**e;ww=min(ww,w,h*W/H);k=w/1125 if w<h else 1
     ww=min(ww*k,w,h*W/H);cx,cy=c[0]*k,c[1]*k
     hh=ww*H/W;x=min(max(cx-ww/2,0),w-ww);y=min(max(cy-hh/2,0),h-hh);sc=W/ww
-    M=np.array([[sc,0,-x*sc],[0,sc,-y*sc]],np.float64)
+    return np.array([[sc,0,-x*sc],[0,sc,-y*sc]],np.float64)
+def still(s,p,t):
+    im,tw=src(s[1]);h,w=im.shape[:2];M=cam(s,p,h,w)
     o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
     m=cv2.warpAffine(tw,M,(W,H),flags=cv2.INTER_LINEAR)
     if s[5] in('night','dusk'):
@@ -64,6 +80,9 @@ def still(s,p,t):
     return o
 def vid(s,i):
     n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180}[s[1]]
+    if SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
+        L=s[2]*BF;i=int(i+(26 if L>30 else 10)*(1-np.exp(-i/5))+(16*max(0,(i-L+9)/9)**2 if L>30 else 0))
+        if s[1]=='carousel' and L<30:i+=60
     im=cv2.imread(f'fr/{s[1]}/{min(max(i+15,1),n):04d}.jpg').astype(np.float32)/255
     return im
 def snow(o,t,amt):
@@ -117,8 +136,9 @@ def en(txt,size,tr):
     for c in txt:d.text((x,size),c,font=F,fill=255,anchor='lm');x+=F.getlength(c)+tr
     return np.asarray(im).astype(np.float32)/255
 T1=ar('يوم في موسكو','fonts/ArefRuqaa-Bold.ttf',168);T2=en('MOSCOW',54,30)
-LB={k:ar(v,'fonts/ElMessiri.ttf',76) for k,v in {11:'الكرملين',12:'مسرح البولشوي',24:'الساحة الحمراء'}.items()}
+LB={k:ar(v,'fonts/ElMessiri.ttf',76) for k,v in zip(LAB,('الكرملين','مسرح البولشوي','الساحة الحمراء'))}
 E1=ar('موسكو','fonts/ArefRuqaa-Bold.ttf',150);E2=ar('رأس السنة 2027','fonts/ElMessiri.ttf',68)
+BIG=ar('موسكو','fonts/ArefRuqaa-Bold.ttf',400);SHITA=ar('شتاء','fonts/ArefRuqaa-Bold.ttf',470)
 sm=lambda x:float(np.clip(x,0,1)**2*(3-2*np.clip(x,0,1)))
 def put(o,m,yc,a,col=(.90,.965,1.),rise=0,blur=0):
     if a<=.003:return o
@@ -127,7 +147,32 @@ def put(o,m,yc,a,col=(.90,.965,1.),rise=0,blur=0):
     sd=cv2.resize(cv2.GaussianBlur(cv2.resize(L,(W//4,H//4)),(0,0),7),(W,H))[...,None]
     o=o*(1-np.clip(sd*1.1,0,.6)*a);L=L[...,None]*a
     return o*(1-L)+L*np.array(col,np.float32)
+def tag(txt): # location pill with a pin
+    F=ImageFont.truetype('fonts/ElMessiri.ttf',60,layout_engine=ImageFont.Layout.RAQM);F.set_variation_by_axes([700])
+    k=2;tw=F.getlength(txt,direction='rtl',language='ar');w,h=int(tw+150),112
+    A=Image.new('L',(w*k,h*k));ImageDraw.Draw(A).rounded_rectangle((0,0,w*k-1,h*k-1),h*k//2,fill=255);A=A.resize((w,h),3)
+    B=Image.new('L',(w*k,h*k));d=ImageDraw.Draw(B);cx,cy=(w-62)*k,48*k
+    d.ellipse((cx-19*k,cy-19*k,cx+19*k,cy+19*k),fill=255);d.polygon([(cx-17*k,cy+9*k),(cx+17*k,cy+9*k),(cx,cy+38*k)],fill=255);d.ellipse((cx-7*k,cy-7*k,cx+7*k,cy+7*k),fill=0);B=B.resize((w,h),3)
+    ImageDraw.Draw(B).text(((w-92)/2+6,h/2),txt,font=F,fill=255,anchor='mm',direction='rtl',language='ar')
+    return np.asarray(A)/255.,np.asarray(B)/255.
+def pill(o,ab,yc,t): # t: frames since the shot began; pops in with a slight overshoot
+    if t<0:return o
+    x=min(t/9,1);z=max(.05,1+2.2*(x-1)**3+1.2*(x-1)**2);A,B=ab
+    M=np.array([[z,0,W/2-z*A.shape[1]/2],[0,z,yc-z*A.shape[0]/2]])
+    a,b=[cv2.warpAffine(q.astype(np.float32),M,(W,H))[...,None]*min(1,t/4) for q in(A,B)]
+    o=o*(1-a)+(cv2.blur(o,(41,41))*.45)*a
+    return o*(1-b)+b*np.array([.95,.98,1.],np.float32)
+@functools.lru_cache(2)
+def cut(k):return cv2.imread(f'masks/{k}.png',0).astype(np.float32)/255
+def behind(o,s,p,m,top,a,z,sub=None,sa=0): # big word locked to the head, person in front
+    C=cut(s[1]);h,w=C.shape;M=cam(s,p,h,w);yh=M[1,1]*top+M[1,2]
+    L=cv2.warpAffine(m,np.array([[z,0,W/2*(1-z)],[0,z,yh-z*m.shape[0]/2+125]]),(W,H))
+    q=cv2.warpAffine(C,M,(W,H),flags=cv2.INTER_LINEAR)
+    L=(L*(1-q)*a)[...,None];sd=(cv2.blur(L[...,0],(61,61))*(1-q))[...,None]
+    o=o*(1-.5*sd);o=o*(1-L)+L*np.array([.92,.97,1.],np.float32)
+    return put(o,sub,yh-200,sa) if sub is not None else o
 def fade(f,a,b,i=16,u=14):return sm((f-a)/i)*sm((b-f)/u)
+TG=dict(zip(LAB,map(tag,('الكرملين','مسرح البولشوي','الساحة الحمراء')))) if SHORT else {}
 def frame(f):
     j=max(k for k in range(len(S)) if ST[k]<=f);i=f-ST[j];rem=ST[j+1]-f
     o=content(j,f)
@@ -138,21 +183,35 @@ def frame(f):
         k=(5-rem)/4;o=shift(o,-WHIP[n]*380*k**2,300*k)
     if j in WHIP and i<6:
         k=(1-i/6)**2;o=shift(o,WHIP[j]*380*k,300*k)
+    if SHORT:
+        k=0;bt=f/BF;ph=f%BF
+        if 20<=bt<44:k=.03*np.exp(-ph/4)                 # pulse on every beat
+        if j in FLASH:k+=.10*np.exp(-i/5)
+        if k>.003 or j in FLASH:
+            am=26*np.exp(-i/5) if j in FLASH else 0;z=1+k+am/300
+            dx,dy=am*np.sin(i*2.3),am*np.cos(i*2.9)
+            o=cv2.warpAffine(o,np.array([[z,0,W/2*(1-z)+dx],[0,z,H/2*(1-z)+dy]]),(W,H),borderMode=cv2.BORDER_REFLECT)
+            c=int(am/2)
+            if c:o=np.stack([np.roll(o[...,0],c,1),o[...,1],np.roll(o[...,2],-c,1)],2)
     if n in ZOOM and rem<=3:o=zoomblur(o,.14*(4-rem)/3)
     if j in ZOOM and i<5:o=zoomblur(o,.2*(1-i/5)**2)
-    if j in(3,13,24) and i<8:o=o+(.42*(1-i/8)**2)         # flash on the musical drops
-    if f<110:
-        a=fade(f,18,106);o=put(o,T1,640,a,rise=22*(1-sm((f-18)/26)),blur=9*(1-sm((f-18)/20)))
-        o=put(o,T2,815,fade(f,34,106))
-    if j in LB:
-        a=fade(f,ST[j]+10,ST[j+1]-(8 if j!=24 else 60),10,8);o=put(o,LB[j],1430,a,rise=14*(1-sm(i/22)))
-    if j==25:
-        k=sm((i-34)/24);o=o*(1-.35*k*np.clip(1-yy/900,0,1)[...,None])
-        o=put(o,E1,430,fade(f,ST[j]+40,TOT+40),rise=18*(1-sm((i-40)/24)),blur=8*(1-sm((i-40)/18)))
-        o=put(o,E2,590,fade(f,ST[j]+54,TOT+40))
+    if j in FLASH and i<8:o=o+((.28 if SHORT else .42)*(1-i/8)**2)         # flash on the musical drops
+    if (f<TI[2]+4 and not SHORT) or (SHORT and TI[0]-4<f<TI[2]+4):
+        a=fade(f,TI[0],TI[2]);o=put(o,T1,640,a,rise=22*(1-sm((f-TI[0])/26)),blur=9*(1-sm((f-TI[0])/20)))
+        o=put(o,T2,815,fade(f,TI[1],TI[2]))
+    if SHORT and j in LB:o=pill(o,TG[j],1400,i-2)
+    if SHORT and j==10:o=behind(o,S[j],i/(S[j][2]*BF),SHITA,1068,sm(i/7),1.18-.18*sm(i/12)+.0012*i)
+    if SHORT and j==END:
+        o=behind(o,S[j],i/(S[j][2]*BF),BIG,1028,sm((i-TE[0])/8),1.2-.2*sm((i-TE[0])/14)+.0008*i,E2,sm((i-TE[1])/12))
+    if j in LB and not SHORT:
+        a=fade(f,ST[j]+(3 if SHORT else 10),ST[j+1]-(LU if j!=LAB[2] else 60),6 if SHORT else 10,LU+2 if SHORT else 8);o=put(o,LB[j],1430,a,rise=14*(1-sm(i/22)))
+    if j==END and not SHORT:
+        k=sm((i-TE[2])/24);o=o*(1-.35*k*np.clip(1-yy/900,0,1)[...,None])
+        o=put(o,E1,430,fade(f,ST[j]+TE[0],TOT+40),rise=18*(1-sm((i-TE[0])/24)),blur=8*(1-sm((i-TE[0])/18)))
+        o=put(o,E2,590,fade(f,ST[j]+TE[1],TOT+40))
     g=np.random.default_rng(f).normal(0,1,(H//2,W//2)).astype(np.float32)
     o=o+cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]*.016
-    o=o*sm((f+1)/16)*(sm((TOT-1-f)/24) if f>TOT-26 else 1)
+    o=o*(1 if SHORT else sm((f+1)/16))*(sm((TOT-1-f)/24) if f>TOT-26 else 1)
     return (np.clip(o,0,1)*255+.5).astype(np.uint8)
 if __name__=='__main__':
     if sys.argv[1]=='p':

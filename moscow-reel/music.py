@@ -1,13 +1,17 @@
+import os
 import numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
-SR=48000;B=.6;N=int(SR*49.5);rng=np.random.default_rng(7)
-dry=np.zeros((N,2));wet=np.zeros((N,2))
+SHORT=os.environ.get('REEL')=='short'
+# bars, first bar of day/night/peak/close, length in seconds
+NB,DAY,NIGHT,PEAK,CLOSE,LEN=(12,2,5,8,11,30) if SHORT else (20,3,10,16,18,48)
+SR=48000;B=.6;N=int(SR*(LEN+1.5));rng=np.random.default_rng(7)
+drums=np.zeros((N,2));dry=np.zeros((N,2));wet=np.zeros((N,2))
 f=lambda m:440*2**((m-69)/12)
-def add(s,t,g,pan=0,w=.4):
+def add(s,t,g,pan=0,w=.4,bus=None):
     i=int(t*SR);s=s[:max(0,N-i)];a=(pan+1)*np.pi/4
     st=np.stack([s*np.cos(a),s*np.sin(a)],1)*g
-    dry[i:i+len(s)]+=st;wet[i:i+len(s)]+=st*w
+    (dry if bus is None else bus)[i:i+len(s)]+=st;wet[i:i+len(s)]+=st*w
 def filt(x,fc,k='low',o=2):return sosfilt(butter(o,fc,k,fs=SR,output='sos'),x)
 def piano(m,d=3.,v=1.):
     t=np.arange(int(d*SR))/SR;x=0
@@ -33,18 +37,25 @@ def riser(d):
     n=int(d*SR);t=np.arange(n)/n;x=rng.normal(size=n);return filt(x,3500,'high')*t**3*.4+filt(x,900)*t**2*.3
 def shaker():
     t=np.arange(int(.08*SR))/SR;return filt(rng.normal(size=len(t)),6500,'high')*np.exp(-t*60)
+def clap():
+    t=np.arange(int(.3*SR))/SR;e=sum(np.where(t>=d,np.exp(-(t-d)*(90 if d<.02 else 16)),0) for d in(0,.01,.021))
+    return filt(filt(rng.normal(size=len(t)),900,'high'),7000)*e*.5
+def whoosh(d=.5):
+    n=int(d*SR);t=np.arange(n)/n;return filt(filt(rng.normal(size=n),500,'high'),5000)*np.exp(-((t-.62)/.17)**2)
+def sub(m,d):
+    t=np.arange(int(d*SR))/SR;return np.tanh(1.6*np.sin(2*np.pi*f(m)*t))*np.minimum(1,t*200)*np.minimum(1,(d-t)*30)
 CH=[(38,[62,65,69]),(34,[62,65,70]),(41,[60,65,69]),(36,[60,64,67])]  # Dm Bb F C
 mel=[[(0,74),(2,77),(3,76)],[(0,74),(2,70)],[(0,72),(2,77),(3,79)],[(0,76),(2,72)]]
-for b in range(20):
+for b in range(NB):
     T=b*4*B;r,c=CH[b%4]
-    if b==18:r,c=34,[62,65,70]
-    if b==19:r,c=41,[60,65,69]
-    lvl=0 if b<3 else 1 if b<10 else 2 if b<16 else 3 if b<18 else 0
+    if b==NB-2:r,c=(36,[60,64,67]) if SHORT else (34,[62,65,70])
+    if b==NB-1:r,c=41,[60,65,69]
+    lvl=0 if b<DAY else 1 if b<NIGHT else 2 if b<PEAK else 3 if b<CLOSE else 0
     for i,m in enumerate(c):
         add(strings(m-(12 if lvl<2 else 0),4*B+.5,.6,[900,1300,2000,2800][lvl]),T,[.05,.055,.065,.085][lvl],[-.5,0,.5][i],.6)
     add(strings(r,4*B+.4,.3,350),T,[.06,.12,.15,.18][lvl],0,.1)
     pat=[r+12,c[0],c[1],c[2],c[1]+12,c[2],c[1],c[0]]
-    if b==19: 
+    if b==NB-1:
         for i,m in enumerate([41,53,60,65,69,77]):add(piano(m,3.2,.9),T+i*.06,.16,-.3+.1*i,.7)
         continue
     for i,m in enumerate(pat):
@@ -55,9 +66,21 @@ for b in range(20):
             add(piano(m,3,1),T+bt*B,.17,.15,.6)
             if lvl>=2:add(strings(m,B*1.9,.12,3000),T+bt*B,.05,.2,.7)
             if lvl==3:add(strings(m+12,B*1.9,.12,4000),T+bt*B,.035,-.2,.7)
-    if b<3 or lvl>=2:
-        for i in range(0,8,2 if b<3 else 1):add(bell(pat[1:][i%7]+(24 if lvl>=2 else 24)),T+i*B/2,.028,.5*(-1)**i,.8)
-    if lvl:
+    if b<DAY or lvl>=2:
+        for i in range(0,8,2 if b<DAY else 1):add(bell(pat[1:][i%7]+(24 if lvl>=2 else 24)),T+i*B/2,.028,.5*(-1)**i,.8)
+    if SHORT: # club-style groove for the reel
+        go=lvl>=1
+        for bt in range(4):
+            if go:add(kick(),T+bt*B,.62,0,0,drums)
+            if go:add(filt(rng.normal(size=int(.09*SR)),7500,'high')*np.exp(-np.arange(int(.09*SR))/SR*45),T+(bt+.5)*B,.11,.2,.05,drums)
+            if go and bt%2:add(clap(),T+bt*B,.42,0,.25,drums)
+        if go:
+            for q,d in((0,1.4),(1.5,.9),(2.5,1.4)):add(sub(r-(0 if r<36 else 0),d*B),T+q*B,.24,0,0)
+        if lvl>=2:
+            for i in range(16):add(shaker(),T+i*B/4,.06*(1.4 if i%4==2 else .7),.35,.1,drums)
+        if lvl==1:
+            for i in(0,3,6):add(strings(c[i//3%3],.3,.01,2500),T+i*B/2,.10,.3,.5)
+    if lvl and not SHORT:
         for bt in ([0,2] if lvl==1 else range(4)):add(kick(),T+bt*B,.42+.08*lvl,0,.05)
         for i in range(8 if lvl==1 else 16):
             s=B/2 if lvl==1 else B/4
@@ -65,14 +88,26 @@ for b in range(20):
     if lvl>=2:
         for i in range(8):
             m=c[i%3]-12;add(strings(m,.24,.01,1800),T+i*B/2,.10,-.4,.4)
-for b in(3,10,16):add(boom(),b*4*B,.5,0,.5)
-add(boom(),62*B,.3,0,.5)
-for b,d in((3,1.8),(10,2.4),(16,2.4)):add(riser(d),b*4*B-d,.22,0,.4)
+for b in(DAY,NIGHT,PEAK):add(boom(),b*4*B,.5,0,.5)
+add(boom(),(38 if SHORT else 62)*B,.3,0,.5)
+for b,d in((DAY,1.8),(NIGHT,2.4),(PEAK,2.4)):add(riser(d),b*4*B-d,.22,0,.4)
+if SHORT:
+    for i,q in enumerate((0,1,1.5,2,2.5,3,3.5)):          # hook: one hit per picture
+        add(kick(),q*B,.6,0,0,drums);add(clap(),q*B,.22+.03*i,0,.4,drums)
+    add(boom(),4*B,.6,0,.5)
+    for q in(4,9,11,14,17,20,22,24,28,33,35,38,44):add(whoosh(),q*B-.31,.30,.3*(-1)**q,.3,drums)
+    tt=np.arange(N)/SR;duck=np.ones(N)
+    for q in range(8,44):
+        k=tt-q*B;duck*=np.where(k>=0,1-.6*np.exp(-np.maximum(k,0)/.11),1)
+    dry*=duck[:,None];wet*=(.35+.65*duck)[:,None]
+    for q in(4,20,32):                                     # a breath before each drop
+        a,b=int((q*B-.2)*SR),int(q*B*SR);dry[a:b]*=.12;drums[a:b]*=.25
+dry+=drums
 t=np.arange(int(2.6*SR))/SR
 ir=np.stack([filt(rng.normal(size=len(t)),5000)*np.exp(-t*2.4) for _ in(0,1)],1);ir[:int(.02*SR)]=0;ir/=np.sqrt((ir**2).sum(0))
 rv=np.stack([fftconvolve(filt(wet[:,i],180,'high'),ir[:,i])[:N] for i in(0,1)],1)
 x=dry+.75*rv
 for i in(0,1):x[:,i]=filt(x[:,i],28,'high')
-x=x[:48*SR];x[-int(1.2*SR):]*=np.linspace(1,0,int(1.2*SR))[:,None]**1.5
+x=x[:LEN*SR];x[-int(1.2*SR):]*=np.linspace(1,0,int(1.2*SR))[:,None]**1.5
 x/=np.abs(x).max()*.62;x=np.tanh(x)*.9
 wavfile.write('music.wav',SR,(x*32767).astype(np.int16))
