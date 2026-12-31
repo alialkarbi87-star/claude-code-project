@@ -10,8 +10,10 @@ SHORT=FULL or os.environ.get('REEL')=='short'
 NB,DAY,NIGHT,PEAK,CLOSE,LEN=(12,2,5,8,11,30) if SHORT else (20,3,10,16,18,48)
 if FULL:NB,DAY,NIGHT,PEAK,CLOSE,LEN=18,2,5,12,17,44.4
 if SOFT:NB,DAY,NIGHT,PEAK,CLOSE,LEN=40,4,24,31,38,96         # calm piano and strings, builds slowly
+B=.6
+if STORY:PACE=int(os.environ.get('PACE') or 14)/18;B*=PACE;LEN*=PACE
 END=(NB-1)*4 if SHORT else 0                               # beat of the closing shot
-SR=48000;B=.6;N=int(SR*(LEN+1.5));rng=np.random.default_rng(7)
+SR=48000;N=int(SR*(LEN+1.5));rng=np.random.default_rng(7)
 drums=np.zeros((N,2));dry=np.zeros((N,2));wet=np.zeros((N,2))
 f=lambda m:440*2**((m-69)/12)
 def add(s,t,g,pan=0,w=.4,bus=None):

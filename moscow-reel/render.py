@@ -30,6 +30,7 @@ S=[('v','tunnel',6,'day',1.0),('v','flowers',3,'day',1.0),
 ('v','carousel',8,'night',1.08),
 ('s','fd45a8e0',8,(602,940,945),(622,1090,740),'night',1.05)]
 STORY=os.environ.get('REEL')=='story'                # 48 s: the last days of 2026, countdown, 2027
+PACE=int(os.environ.get('PACE') or 14)/18 if STORY else 1  # output frames per beat / 18; 14 gives 37 s, 18 gives 48 s
 SOFT=STORY or os.environ.get('REEL')=='smooth'               # calm version: slow moves, dissolves, cleaner grade
 FULL=SOFT or os.environ.get('REEL')=='full'                 # the short cut plus the second batch, 44 s
 SHORT=FULL or os.environ.get('REEL')=='short'
@@ -159,7 +160,9 @@ def still(s,p,t):
     return o
 def vid(s,i):
     n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180,'tsum':105,'plaza':105,'forest':66,'aerial':135,'beam':66,'elephants':105,'ring':105}.get(s[1])
-    if SOFT:n=len(os.listdir(f'fr/{s[1]}'))
+    if SOFT:
+        n=len(os.listdir(f'fr/{s[1]}'))
+        if PACE<1:i=round(i*PACE)*(2 if s[1] in('car','aerial','elephants','ring') else 1)   # slow motion back to real time
     elif SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
         L=s[2]*BF;i=int(i+(26 if L>30 else 10)*(1-np.exp(-i/5))+(16*max(0,(i-L+9)/9)**2 if L>30 else 0))
         if s[1]=='carousel' and L<30:i+=60
@@ -352,18 +355,18 @@ def frame(f):
         k=sm((i-TE[2])/24);o=o*(1-.35*k*np.clip(1-yy/900,0,1)[...,None])
         o=put(o,E1,430,fade(f,ST[j]+TE[0],TOT+40),rise=18*(1-sm((i-TE[0])/24)),blur=8*(1-sm((i-TE[0])/18)))
         o=put(o,E2,590,fade(f,ST[j]+TE[1],TOT+40))
-    g=np.random.default_rng(f).normal(0,1,(H//2,W//2)).astype(np.float32)
+    g=np.random.default_rng(int(f*2)).normal(0,1,(H//2,W//2)).astype(np.float32)
     o=o+cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]*(.005 if SOFT else .016)
     o=o*(1 if SHORT and not SOFT else sm((f+1)/16))*(sm((TOT-1-f)/24) if f>TOT-26 else 1)
     return (np.clip(o,0,1)*255+.5).astype(np.uint8)
 if __name__=='__main__':
     if sys.argv[1]=='p':
         q=[int(x) for x in sys.argv[3:]]
-        ims=[cv2.resize(frame(f),(270,480),interpolation=cv2.INTER_AREA) for f in q]
+        ims=[cv2.resize(frame(f if PACE==1 else f/PACE),(270,480),interpolation=cv2.INTER_AREA) for f in q]
         while len(ims)%8:ims.append(ims[0]*0)
         cv2.imwrite(sys.argv[2],np.vstack([np.hstack(ims[r:r+8]) for r in range(0,len(ims),8)]))
     else:
         a,b=int(sys.argv[1]),int(sys.argv[2])
         P=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {W}x{H} -r 30 -i - -c:v libx264 -preset veryfast -crf 10 -pix_fmt yuv420p -threads 1 seg_{a:04d}.mp4'.split(),stdin=subprocess.PIPE)
-        for f in range(a,b):P.stdin.write(frame(f).tobytes())
+        for f in range(a,b):P.stdin.write(frame(f if PACE==1 else f/PACE).tobytes())
         P.stdin.close();sys.exit(P.wait())

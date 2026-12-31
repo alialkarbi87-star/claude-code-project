@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Usage: MEDIA_DIR=/path/to/originals [REEL=short|full|smooth|story [REEL_LANG=en]] ./build.sh
-# Builds moscow_reel.mp4 (48 s) or, with REEL=short / full, the 30 s / 44 s cut; REEL=smooth, the calm 96 s one; REEL=story, 2026 to 2027 in 48 s.
+# Builds moscow_reel.mp4 (48 s) or, with REEL=short / full, the 30 s / 44 s cut; REEL=smooth, the calm 96 s one; REEL=story, 2026 to 2027 in 37 s (PACE=18 for 48 s).
 set -euo pipefail
 cd "$(dirname "$0")"
 export MEDIA_DIR="${MEDIA_DIR:-media}"
 PY="${PYTHON:-python3}"
 if [ "${REEL:-}" = short ]; then PART=225 OUT="moscow_reel_30s${REEL_LANG:+_$REEL_LANG}.mp4"
 elif [ "${REEL:-}" = full ]; then PART=333 OUT="moscow_reel_44s${REEL_LANG:+_$REEL_LANG}.mp4"
-elif [ "${REEL:-}" = story ]; then export REEL_LANG=en; PART=360 OUT=moscow_reel_2026_2027.mp4
+elif [ "${REEL:-}" = story ]; then export REEL_LANG=en PACE="${PACE:-14}"; PART=$((PACE * 20)) OUT=moscow_reel_2026_2027.mp4
 elif [ "${REEL:-}" = smooth ]; then PART=720 OUT="moscow_reel_smooth${REEL_LANG:+_$REEL_LANG}.mp4"
 else PART=360 OUT=moscow_reel.mp4; fi
 export REEL="${REEL:-}"
