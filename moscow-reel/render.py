@@ -63,11 +63,12 @@ if SHORT: # 30 s cut: (shot, beats)
             ('b081872c',4),('5129f9e1',4),('7f610238',4),('0b631cc2',4),('busker',5),('1b3300f7',4),('f2029433',3),('3d4fdcd1',4),
             ('aerial',5),('beam',3),('elephants',4),('ring',4),('ec9377c2',4),('carousel',6),('fd45a8e0',6)]
     if STORY:
+        for z in [('v','trees',3,'snow',1.),('s','e4592fe1',3,(562,1000,1110),(510,930,960),'day',1.),('s','3534b6a9',8,(703,750,844),(708,725,765),'snow',1.)]:K[z[1]]=z
         CUT=[('tunnel',6),('car',3),('9e1f57b0',4),('0d43927f',3),
-            ('fcc8d4a2',3),('68500156',4),('c0fe0da0',3),('d08f3ed2',3),('faf5f314',3),
+            ('trees',3),('fcc8d4a2',3),('68500156',4),('c0fe0da0',3),('e4592fe1',3),
             ('36b39b03',3),('404b1279',3),('d997b6c8',2),('b081872c',3),('5129f9e1',3),('3d4fdcd1',2),
             ('aerial',4),('elephants',3),('ring',3),('ec9377c2',2),('f2029433',2),('1b3300f7',2),
-            ('carousel',8),('fd45a8e0',8)]
+            ('carousel',8),('3534b6a9',8)]
     S=[(K[k][0],k,n)+K[k][3:] for k,n in CUT]
     S=[s[:3]+((1300,562,632),(720,562,632))+s[5:] if s[1]=='7f610238' else s for s in S]
 ST=[];b=0
@@ -102,7 +103,7 @@ def src(k):
     tw=cv2.GaussianBlur(cv2.dilate(tw,np.ones((3,3))),(0,0),1.5)
     im=np.clip(im+(.12 if SOFT and k in FACE else .35)*(im-cv2.GaussianBlur(im,(0,0),1.6)),0,1)
     return im,tw
-FACE=('fd45a8e0','9e1f57b0','d08f3ed2')         # portraits: gentle treatment, natural skin
+FACE=('fd45a8e0','9e1f57b0','d08f3ed2','e4592fe1','3534b6a9')         # portraits: gentle treatment, natural skin
 LOOK={s[1]:s[5] for s in S if s[0]=='s'}
 @functools.lru_cache(None)
 def tone(k,look): # per-shot correction: black/white points, neutral whites, brightness
@@ -154,7 +155,7 @@ def still(s,p,t):
         o=o*(1+m*(.24*np.sin(ph+t*5.5)))[...,None]
     return o
 def vid(s,i):
-    n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180,'tsum':105,'plaza':105,'forest':66,'aerial':135,'beam':66,'elephants':105,'ring':105}[s[1]]
+    n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180,'tsum':105,'plaza':105,'forest':66,'aerial':135,'beam':66,'elephants':105,'ring':105}.get(s[1])
     if SOFT:n=len(os.listdir(f'fr/{s[1]}'))
     elif SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
         L=s[2]*BF;i=int(i+(26 if L>30 else 10)*(1-np.exp(-i/5))+(16*max(0,(i-L+9)/9)**2 if L>30 else 0))
@@ -220,12 +221,12 @@ LB={k:ar(v,'fonts/ElMessiri.ttf',76) for k,v in zip(LAB,NAMES[0])}
 E1=ar('موسكو','fonts/ArefRuqaa-Bold.ttf',150);E2=ar('رأس السنة 2027','fonts/ElMessiri.ttf',68)
 BIG=ar('موسكو','fonts/ArefRuqaa-Bold.ttf',400);SHITA=ar('شتاء','fonts/ArefRuqaa-Bold.ttf',470)
 sm=lambda x:float(np.clip(x,0,1)**2*(3-2*np.clip(x,0,1)))
-def put(o,m,yc,a,col=(.90,.965,1.),rise=0,blur=0):
+def put(o,m,yc,a,col=(.90,.965,1.),rise=0,blur=0,sh=1.):
     if a<=.003:return o
     L=np.zeros((H,W),np.float32);y=int(yc-m.shape[0]/2+rise);L[y:y+m.shape[0]]=m
     if blur>.3:L=cv2.GaussianBlur(L,(0,0),blur)
     sd=cv2.resize(cv2.GaussianBlur(cv2.resize(L,(W//4,H//4)),(0,0),7),(W,H))[...,None]
-    o=o*(1-np.clip(sd*1.1,0,.6)*a);L=L[...,None]*a
+    o=o*(1-np.clip(sd*1.1,0,.6)*a*sh);L=L[...,None]*a
     return o*(1-L)+L*np.array(col,np.float32)
 EN=SHORT and os.environ.get('REEL_LANG')=='en'
 def caps(txt,width,h=None,bottom=None): # Anton line fitted to a width; returns mask and cap height
@@ -255,24 +256,24 @@ def pill(o,ab,yc,t,al=1): # t: frames since the shot began; pops in with a sligh
     return o*(1-b)+b*np.array([.95,.98,1.],np.float32)
 @functools.lru_cache(2)
 def cut(k):return cv2.imread(f'masks/{k}.png',0).astype(np.float32)/255
-def behind(o,s,p,m,top,a,z,sub=None,sa=0): # big word locked to the head, person in front
+def behind(o,s,p,m,top,a,z,sub=None,sa=0,col=(.92,.97,1.),sh=.5): # big word locked to the head, person in front
     C=cut(s[1]);h,w=C.shape;M=cam(s,p,h,w);yh=M[1,1]*top*(w/1125 if EN else 1)+M[1,2]
     L=cv2.warpAffine(m,np.array([[z,0,W/2*(1-z)],[0,z,yh-z*m.shape[0]/2+125]]),(W,H))
     q=cv2.warpAffine(C,M,(W,H),flags=cv2.INTER_LINEAR)
     L=(L*(1-q)*a)[...,None];sd=(cv2.blur(L[...,0],(61,61))*(1-q))[...,None]
-    o=o*(1-.5*sd);o=o*(1-L)+L*np.array([.92,.97,1.],np.float32)
-    return put(o,sub,yh-(SUBY if EN else 200),sa) if sub is not None else o
+    o=o*(1-sh*sd);o=o*(1-L)+L*np.array(col,np.float32)
+    return put(o,sub,yh-(SUBY if EN else 200),sa,*(() if sh==.5 else (col,0,0,sh))) if sub is not None else o
 def fade(f,a,b,i=16,u=14):return sm((f-a)/i)*sm((b-f)/u)
 TG=dict(zip(LAB,map(tag,NAMES[EN]))) if SHORT else {}
 if EN:
     T1,_=caps('A DAY IN MOSCOW',860);T2=en('NEW YEAR 2027',50,14)
     BIG,_c=caps('MOSCOW',900,1100,.22);SHITA,_=caps('WINTER',860,1100,.22);E2=en('NEW YEAR 2027',58,14);SUBY=int(.78*_c+75)
 if STORY:
-    BIG,_c=caps('2027',800,1500,.2);SUBY=int(.8*_c+110);E2=caps('HELLO',330)[0]
+    BIG,_c=caps('2027',690,1500,.2);SUBY=int(.8*_c+92);E2=caps('HELLO',290)[0]
     AF=lambda q:ImageFont.truetype('fonts/Anton-Regular.ttf',q)
     TOP,MID,LOW=caps('THE LAST DAYS OF',620)[0],caps('2026',620)[0],caps('IN MOSCOW',620)[0]
     AT=lambda k:ST[[s[1] for s in S].index(k)]
-    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in(('A city dressed in red',720,'fcc8d4a2','c0fe0da0'),('Then the lights came on',760,'b081872c','3d4fdcd1'),('One last show',520,'aerial','ring'))]
+    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in(('A city dressed in red',720,'trees','68500156'),('Then the lights came on',760,'b081872c','3d4fdcd1'),('One last show',520,'aerial','ring'))]
     CNT=[(caps(t,w)[0],AT(k)) for t,w,k in(('3',300,'ec9377c2'),('2',300,'f2029433'),('1',200,'1b3300f7'))]
 def roll(q): # 2026 -> 2027, the last digit rolls over
     F=AF(430);w=F.getlength('2027');x=W/2-w/2;l=x+F.getlength('202');x0,y0,x1,y1=F.getbbox('0');c=y1-y0;h=int(c*1.25);m=(h-c)/2
@@ -323,7 +324,6 @@ def frame(f):
     if j in ZOOM and i<5:o=zoomblur(o,.2*(1-i/5)**2)
     if j in FLASH and i<8:o=o+((.28 if SHORT else .42)*(1-i/8)**2)         # flash on the musical drops
     if STORY and j!=END:o=story(o,j,i,f)
-    elif STORY:o=sparks(o,f/30,.8)
     if STORY:pass
     elif (f<TI[2]+4 and not SHORT) or (SHORT and TI[0]-4<f<TI[2]+4):
         a=fade(f,TI[0],TI[2]);o=put(o,T1,640,a,rise=22*(1-sm((f-TI[0])/26)),blur=9*(1-sm((f-TI[0])/20)))
@@ -332,7 +332,7 @@ def frame(f):
     if SOFT and S[j][1]=='9e1f57b0':o=behind(o,S[j],i/(S[j][2]*BF),SHITA,1068,fade(i,XD,rem+i-2,20,18),1.05-.05*sm((i-XD)/40)+.0004*i)
     elif SHORT and not SOFT and j==10:o=behind(o,S[j],i/(S[j][2]*BF),SHITA,1068,sm(i/7),1.18-.18*sm(i/12)+.0012*i)
     if SHORT and j==END:
-        o=behind(o,S[j],i/(S[j][2]*BF),BIG,1028,sm((i-TE[0])/8),1.05-.05*sm((i-TE[0])/40)+.0004*i if SOFT else 1.2-.2*sm((i-TE[0])/14)+.0008*i,E2,sm((i-TE[1])/12))
+        o=behind(o,S[j],i/(S[j][2]*BF),BIG,495 if STORY else 1028,sm((i-TE[0])/8),1.05-.05*sm((i-TE[0])/40)+.0004*i if SOFT else 1.2-.2*sm((i-TE[0])/14)+.0008*i,E2,sm((i-TE[1])/12),*(((.10,.05,.60),.12) if STORY else ()))   # story: red on the pale sky
     if j in LB and not SHORT:
         a=fade(f,ST[j]+(3 if SHORT else 10),ST[j+1]-(LU if j!=LAB[2] else 60),6 if SHORT else 10,LU+2 if SHORT else 8);o=put(o,LB[j],1430,a,rise=14*(1-sm(i/22)))
     if j==END and not SHORT:

@@ -57,6 +57,7 @@ if [ "$REEL" = smooth ] || [ "$REEL" = story ]; then # slow motion where the sou
   prep carousel  c9eab29f-IMG_8545.mov 8   6   1   0
   CROP="crop=iw/1.35:ih/1.35:iw*.1:ih*.2" prep aerial 33e05a04-IMG_5635.mp4 1 2.4 0.5 0
   prep beam      33e05a04-IMG_5635.mp4 33.1 1.6 0.5 0
+  [ "$REEL" != story ] || prep trees 44e9fd5f-b72be903-3063-4b99-986d-1384c56abb9e.mov 0.5 3 1 1
   WIDE=800:720:210:0 prep elephants 78fa9029-IMG_5642.mp4 4.6 2 0.5 0
   WIDE=640:720:310:0 prep ring      6fccee6e-IMG_5645.mp4 0.2 2 0.5 0
 fi
