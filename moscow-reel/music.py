@@ -2,6 +2,7 @@ import os
 import numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
+STORY=os.environ.get('REEL')=='story'
 SOFT=os.environ.get('REEL')=='smooth'
 FULL=os.environ.get('REEL')=='full'
 SHORT=FULL or os.environ.get('REEL')=='short'
@@ -108,6 +109,12 @@ if SHORT:
     dry*=duck[:,None];wet*=(.35+.65*duck)[:,None]
     for q in((4,20,36,48) if FULL else (4,20,32)):                                     # a breath before each drop
         a,b=int((q*B-.2)*SR),int(q*B*SR);dry[a:b]*=.12;drums[a:b]*=.25
+if STORY: # countdown hits, a breath, then midnight bells
+    for i,q in enumerate((58,60,62)):
+        for m in(50,62,69):add(piano(m,2.5,1.),q*B,.17,0,.8)
+        add(boom(),q*B,.30+.05*i,0,.5);add(bell(86),q*B,.09,0,.9)
+    a,b=int((64*B-.22)*SR),int(64*B*SR);dry[a:b]*=.15
+    for i,m in enumerate((74,81,86,89,93,98)*2):add(bell(m,3.),(64+i*.5)*B,.075,.5*(-1)**i,1.)
 dry+=drums
 t=np.arange(int(2.6*SR))/SR
 ir=np.stack([filt(rng.normal(size=len(t)),5000)*np.exp(-t*2.4) for _ in(0,1)],1);ir[:int(.02*SR)]=0;ir/=np.sqrt((ir**2).sum(0))

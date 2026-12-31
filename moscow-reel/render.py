@@ -29,7 +29,8 @@ S=[('v','tunnel',6,'day',1.0),('v','flowers',3,'day',1.0),
 ('s','ec9377c2',2,(480,1050,900),(500,1080,740),'night',1.05),
 ('v','carousel',8,'night',1.08),
 ('s','fd45a8e0',8,(602,940,945),(622,1090,740),'night',1.05)]
-SOFT=os.environ.get('REEL')=='smooth'               # calm version: slow moves, dissolves, cleaner grade
+STORY=os.environ.get('REEL')=='story'                # 48 s: the last days of 2026, countdown, 2027
+SOFT=STORY or os.environ.get('REEL')=='smooth'               # calm version: slow moves, dissolves, cleaner grade
 FULL=SOFT or os.environ.get('REEL')=='full'                 # the short cut plus the second batch, 44 s
 SHORT=FULL or os.environ.get('REEL')=='short'
 if SHORT: # 30 s cut: (shot, beats)
@@ -61,11 +62,17 @@ if SHORT: # 30 s cut: (shot, beats)
             ('aa2ebbc7',3),('faf5f314',3),('plaza',5),('d08f3ed2',5),('73d86a59',4),('404b1279',4),('36b39b03',4),('d997b6c8',4),
             ('b081872c',4),('5129f9e1',4),('7f610238',4),('0b631cc2',4),('busker',5),('1b3300f7',4),('f2029433',3),('3d4fdcd1',4),
             ('aerial',5),('beam',3),('elephants',4),('ring',4),('ec9377c2',4),('carousel',6),('fd45a8e0',6)]
+    if STORY:
+        CUT=[('tunnel',6),('car',3),('9e1f57b0',4),('0d43927f',3),
+            ('fcc8d4a2',3),('68500156',4),('c0fe0da0',3),('d08f3ed2',3),('faf5f314',3),
+            ('36b39b03',3),('404b1279',3),('d997b6c8',2),('b081872c',3),('5129f9e1',3),('3d4fdcd1',2),
+            ('aerial',4),('elephants',3),('ring',3),('ec9377c2',2),('f2029433',2),('1b3300f7',2),
+            ('carousel',8),('fd45a8e0',8)]
     S=[(K[k][0],k,n)+K[k][3:] for k,n in CUT]
     S=[s[:3]+((1300,562,632),(720,562,632))+s[5:] if s[1]=='7f610238' else s for s in S]
 ST=[];b=0
 for s in S:ST.append(round(b*BF));b+=s[2]
-TOT=round(b*BF);ST.append(TOT);assert TOT==(2880 if SOFT else 1332 if FULL else 900 if SHORT else 1440),TOT
+TOT=round(b*BF);ST.append(TOT);assert TOT==(1440 if STORY else 2880 if SOFT else 1332 if FULL else 900 if SHORT else 1440),TOT
 XF={1:14,2:14,25:16}                      # crossfades into shot
 WHIP={6:1,8:-1,13:1,15:-1,17:1,18:-1}     # whip pans
 ZOOM={3,9,14,19,20,21,22,23,24}           # zoom punches
@@ -76,10 +83,10 @@ if SHORT:
 if FULL:
     WHIP={9:1,12:-1,14:1,17:1,20:-1,24:1,28:-1,34:1,37:-1,47:1};ZOOM={1,3,5,7,10,16,18,22,25,27,30,32,38,39,40,41,43,44,45,46,48}
     FLASH=(7,8,17,30,38,48);LAB=(17,30,31,38,48);END=49
-XD=22                                        # dissolve length, frames
+XD=14 if STORY else 22                                        # dissolve length, frames
 if SOFT:
     WHIP={};ZOOM=();FLASH=();TI=(22,44,128);TE=(26,46,10);END=len(S)-1
-    XF={j:XD for j in range(1,len(S))};LAB=[[s[1] for s in S].index(k) for k in('tsum','b081872c','5129f9e1','aerial','carousel')]
+    XF={j:XD for j in range(1,len(S))};LAB=[] if STORY else [[s[1] for s in S].index(k) for k in('tsum','b081872c','5129f9e1','aerial','carousel')]
 yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
 VIG=(1-.24*np.clip((((xx-W/2)/(W*.75))**2+((yy-H/2)/(H*.68))**2),0,1.6)**1.4)[...,None].astype(np.float32)
 @functools.lru_cache(3)
@@ -117,14 +124,16 @@ def grade2(o,look,k):
     base=cv2.resize(cv2.bilateralFilter(q,0,.18,9),(W,H))[...,None]
     d=np.clip(l-base,-.25,.25);o=o+d*(.10 if k in FACE else .15 if look=='show' else .38)*np.clip(1.4-abs(2*l-1),0,1)      # clarity
     l=(o@np.array([.114,.587,.299],np.float32))[...,None];sat=o.max(2,keepdims=True)-o.min(2,keepdims=True)
-    v={'day':.40,'snow':.34,'dusk':.32,'night':.24,'show':.05}[look];o=l+(o-l)*(1+v*(.35 if k in FACE else 1)*(1-np.clip(sat*1.3,0,1)))        # vibrance
-    c=np.clip(o,0,1);m=.12 if k in FACE else .28;o=c*(1-m)+c*c*(3-2*c)*m
+    v={'day':.40,'snow':.34,'dusk':.32,'night':.24,'show':.05}[look];o=l+(o-l)*(1+v*(.45 if k in FACE else 1)*(1.45 if STORY else 1)*(1-np.clip(sat*1.3,0,1)))        # vibrance
+    c=np.clip(o,0,1);m=(.18 if k in FACE else .40) if STORY else .12 if k in FACE else .28;o=c*(1-m)+c*c*(3-2*c)*m
     if look in('dusk','night'):                                 # sodium-lamp haze out of skies and shadows, lights stay gold
         l=(o@np.array([.114,.587,.299],np.float32))[...,None];y=np.clip((np.minimum(o[...,1],o[...,2])-o[...,0])*7,0,1)[...,None]
         o=o+(l*np.array([1.05,.99,.99],np.float32)-o)*y*np.clip(1-(o[...,2:]-o[...,1:2])*7,0,1)*(0 if k in FACE else .72)*np.clip((.52-l)/.2,0,1)
         hi_=np.clip((l-.45)*1.8,0,1);o=o+hi_*np.array([-.025,.0,.018],np.float32)
     q=cv2.GaussianBlur(cv2.resize(np.clip(o-.72,0,1),(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),10)
     o=1-(1-np.clip(o,0,1))*(1-np.clip(cv2.resize(q,(W,H))*(.10 if look in('day','snow') else .45),0,1))
+    if STORY and k not in('elephants','ring'):                  # final output sharpening
+        u=o.astype(np.float32);o=u+np.clip(u-cv2.GaussianBlur(u,(0,0),1.1),-.08,.08)*(.35 if k in FACE else .65)
     return o*(.55+.45*VIG)
 def cam(s,p,h,w):
     a,b=np.array(s[3],float),np.array(s[4],float)
@@ -258,6 +267,38 @@ TG=dict(zip(LAB,map(tag,NAMES[EN]))) if SHORT else {}
 if EN:
     T1,_=caps('A DAY IN MOSCOW',860);T2=en('NEW YEAR 2027',50,14)
     BIG,_c=caps('MOSCOW',900,1100,.22);SHITA,_=caps('WINTER',860,1100,.22);E2=en('NEW YEAR 2027',58,14);SUBY=int(.78*_c+75)
+if STORY:
+    BIG,_c=caps('2027',800,1500,.2);SUBY=int(.8*_c+110);E2=caps('HELLO',330)[0]
+    AF=lambda q:ImageFont.truetype('fonts/Anton-Regular.ttf',q)
+    TOP,MID,LOW=caps('THE LAST DAYS OF',620)[0],caps('2026',620)[0],caps('IN MOSCOW',620)[0]
+    AT=lambda k:ST[[s[1] for s in S].index(k)]
+    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in(('A city dressed in red',720,'fcc8d4a2','c0fe0da0'),('Then the lights came on',760,'b081872c','3d4fdcd1'),('One last show',520,'aerial','ring'))]
+    CNT=[(caps(t,w)[0],AT(k)) for t,w,k in(('3',300,'ec9377c2'),('2',300,'f2029433'),('1',200,'1b3300f7'))]
+def roll(q): # 2026 -> 2027, the last digit rolls over
+    F=AF(430);w=F.getlength('2027');x=W/2-w/2;l=x+F.getlength('202');x0,y0,x1,y1=F.getbbox('0');c=y1-y0;h=int(c*1.25);m=(h-c)/2
+    A=Image.new('L',(W,h));d=ImageDraw.Draw(A);d.text((x,m-y0),'202',font=F,fill=255)
+    for t,o in(('6',-q),('7',1-q)):d.text((l,m-y0+o*h),t,font=F,fill=255)
+    a=np.asarray(A).astype(np.float32)/255;e=np.clip(np.minimum(np.arange(h),h-1-np.arange(h))/(m*.9),0,1)
+    return a*e[:,None].astype(np.float32)
+def sparks(o,t,amt): # slow golden bokeh
+    r=np.random.default_rng(5);L=np.zeros((H,W),np.float32)
+    for _ in range(90):
+        z=r.random();x0,y0,ph=r.random()*W,r.random()*H,r.random()*6
+        cv2.circle(L,(int((x0+25*np.sin(t*.8+ph))*8),int(((y0+t*(35+90*z))%H)*8)),int((2+7*z*z)*8),float((.35+.4*(1-z))*(.6+.4*np.sin(t*3+ph))),-1,cv2.LINE_AA,3)
+    return 1-(1-np.clip(o,0,1))*(1-cv2.GaussianBlur(L,(0,0),1.6)[...,None]*amt*np.array([.35,.75,1.],np.float32))
+def story(o,j,i,f):
+    o=put(o,TOP,500,fade(f,14,94),rise=14*(1-sm((f-14)/26)));o=put(o,LOW,1055,fade(f,38,94),rise=14*(1-sm((f-38)/26)))
+    o=put(o,MID,765,fade(f,24,94),rise=20*(1-sm((f-24)/28)),blur=8*(1-sm((f-24)/20)))
+    for m,a,b in CAP:o=put(o,m,1370,fade(f,a,b,14,12),rise=12*(1-sm((f-a)/22)))
+    for m,a in CNT:
+        t=f-a
+        if 0<=t<40:
+            z=1.12-.12*sm(t/14);h=m.shape[0]*2;b=np.pad(m,((m.shape[0]//2,)*2,(0,0)));h=b.shape[0]
+            o=put(o,cv2.warpAffine(b,np.array([[z,0,W/2*(1-z)],[0,z,h/2*(1-z)]]),(W,h)),900,sm((t+1)/7)*sm((36-t)/9))
+    if S[j][1]=='carousel':
+        q=sm((i-14)/24);o=sparks(o,f/30,sm((i-26)/24));o=put(o,roll(q),520,fade(i,-6,136,10,14))
+        o=o+.10*np.exp(-((i-32)/9.)**2)
+    return o
 def frame(f):
     j=max(k for k in range(len(S)) if ST[k]<=f);i=f-ST[j];rem=ST[j+1]-f
     o=content(j,f)
@@ -281,7 +322,10 @@ def frame(f):
     if n in ZOOM and rem<=3:o=zoomblur(o,.14*(4-rem)/3)
     if j in ZOOM and i<5:o=zoomblur(o,.2*(1-i/5)**2)
     if j in FLASH and i<8:o=o+((.28 if SHORT else .42)*(1-i/8)**2)         # flash on the musical drops
-    if (f<TI[2]+4 and not SHORT) or (SHORT and TI[0]-4<f<TI[2]+4):
+    if STORY and j!=END:o=story(o,j,i,f)
+    elif STORY:o=sparks(o,f/30,.8)
+    if STORY:pass
+    elif (f<TI[2]+4 and not SHORT) or (SHORT and TI[0]-4<f<TI[2]+4):
         a=fade(f,TI[0],TI[2]);o=put(o,T1,640,a,rise=22*(1-sm((f-TI[0])/26)),blur=9*(1-sm((f-TI[0])/20)))
         o=put(o,T2,815,fade(f,TI[1],TI[2]))
     if SHORT and j in LB:o=pill(o,TG[j],1400,i-2,fade(i,XD-4,min(rem+i,100)-2))

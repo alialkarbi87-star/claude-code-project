@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Usage: MEDIA_DIR=/path/to/originals [REEL=short|full|smooth [REEL_LANG=en]] ./build.sh
-# Builds moscow_reel.mp4 (48 s) or, with REEL=short / full, the 30 s / 44 s cut; REEL=smooth, the calm 96 s one.
+# Usage: MEDIA_DIR=/path/to/originals [REEL=short|full|smooth|story [REEL_LANG=en]] ./build.sh
+# Builds moscow_reel.mp4 (48 s) or, with REEL=short / full, the 30 s / 44 s cut; REEL=smooth, the calm 96 s one; REEL=story, 2026 to 2027 in 48 s.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MEDIA_DIR="${MEDIA_DIR:-media}"
 PY="${PYTHON:-python3}"
 if [ "${REEL:-}" = short ]; then PART=225 OUT="moscow_reel_30s${REEL_LANG:+_$REEL_LANG}.mp4"
 elif [ "${REEL:-}" = full ]; then PART=333 OUT="moscow_reel_44s${REEL_LANG:+_$REEL_LANG}.mp4"
+elif [ "${REEL:-}" = story ]; then export REEL_LANG=en; PART=360 OUT=moscow_reel_2026_2027.mp4
 elif [ "${REEL:-}" = smooth ]; then PART=720 OUT="moscow_reel_smooth${REEL_LANG:+_$REEL_LANG}.mp4"
 else PART=360 OUT=moscow_reel.mp4; fi
 export REEL="${REEL:-}"
@@ -44,7 +45,7 @@ if [ "$REEL" = full ]; then
   WIDE=800:720:210:0 prep elephants 78fa9029-IMG_5642.mp4 4.6 3.6 1 0
   WIDE=640:720:310:0 prep ring      6fccee6e-IMG_5645.mp4 0.2 3.6 1 0
 fi
-if [ "$REEL" = smooth ]; then # slow motion where the source is 60 fps, light denoise, top JPEG quality
+if [ "$REEL" = smooth ] || [ "$REEL" = story ]; then # slow motion where the source is 60 fps, light denoise, top JPEG quality
   Q=1 DN=hqdn3d=2:1.5:4:4
   prep tunnel    2b581102-IMG_5486.mp4 0.5 6   0.7 1
   prep flowers   9e42ef5b-IMG_5483.mp4 1.5 2.2 0.5 1
@@ -53,7 +54,7 @@ if [ "$REEL" = smooth ]; then # slow motion where the source is 60 fps, light de
   prep plaza     755ed6bd-IMG_5606.mp4 0.9 2.2 0.5 1
   prep forest    e90c1823-F4579DD1-51A7-4686-979F-D79F4F8DC3DD.mov 2 4 1 0
   prep busker    32ba81c1-IMG_5554.mp4 7   2.4 0.5 1
-  prep carousel  c9eab29f-IMG_8545.mov 8   5   1   0
+  prep carousel  c9eab29f-IMG_8545.mov 8   6   1   0
   CROP="crop=iw/1.35:ih/1.35:iw*.1:ih*.2" prep aerial 33e05a04-IMG_5635.mp4 1 2.4 0.5 0
   prep beam      33e05a04-IMG_5635.mp4 33.1 1.6 0.5 0
   WIDE=800:720:210:0 prep elephants 78fa9029-IMG_5642.mp4 4.6 2 0.5 0
