@@ -17,7 +17,7 @@ Needs ffmpeg with vidstab, and Pillow with Raqm support for the Arabic text.
     pip install -r requirements.txt
     MEDIA_DIR=/path/to/originals ./build.sh
 
-Add `REEL=short` to build the 30-second version, a faster cut in the Reels/TikTok style. Add `REEL_LANG=en` as well for English titles.
+Add `REEL=short` to build the 30-second version, a faster cut in the Reels/TikTok style. `REEL=full` makes the 44-second cut with the second batch of shots (circus, TSUM, shopfronts). Add `REEL_LANG=en` to either for English titles.
 
 The media files must keep the names used in `render.py` and `build.sh`.
 Preview single frames with `python render.py p preview.jpg 60 600 1400` once the clips are prepared.

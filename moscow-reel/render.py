@@ -29,7 +29,8 @@ S=[('v','tunnel',6,'day',1.0),('v','flowers',3,'day',1.0),
 ('s','ec9377c2',2,(480,1050,900),(500,1080,740),'night',1.05),
 ('v','carousel',8,'night',1.08),
 ('s','fd45a8e0',8,(602,940,945),(622,1090,740),'night',1.05)]
-SHORT=os.environ.get('REEL')=='short'
+FULL=os.environ.get('REEL')=='full'                 # the short cut plus the second batch, 44 s
+SHORT=FULL or os.environ.get('REEL')=='short'
 if SHORT: # 30 s cut: (shot, beats)
     K={s[1]:s for s in S}
     CUT=[('carousel',1),('3d4fdcd1',.5),('9e1f57b0',.5),('b081872c',.5),('car',.5),('ec2792d1',.5),('664d1882',.5),
@@ -38,11 +39,26 @@ if SHORT: # 30 s cut: (shot, beats)
         ('5129f9e1',2),('b081872c',2),('664d1882',1),('7f610238',2),('88b882a4',1),('0b631cc2',1),('busker',2),('1b3300f7',1),
         ('f2029433',1),('38bcd555',.5),('ec2792d1',.5),('3d4fdcd1',1),('2ae6b1d8',1),('ec9377c2',2),('carousel',6),('fd45a8e0',6)]
     K['2ae6b1d8']=('s','2ae6b1d8',2,(562,1150,1080),(545,1420,860),'night',1.05)
+    if FULL:
+        for z in [('v','tsum',2,'day',1.),('v','plaza',2,'day',1.),('v','forest',1,'snow',1.12),('v','aerial',3,'show',1.12),('v','beam',1,'show',1.),
+            ('v','elephants',2,'show',1.12),('v','ring',2,'show',1.1),
+            ('s','6f0ae906',1,(562,1000,1110),(540,1080,860),'snow',.97),('s','c0fe0da0',1,(640,800,980),(610,860,760),'day',.97),
+            ('s','2a5a28fd',.5,(480,760,900),(420,620,760),'day',1.05),('s','fcc8d4a2',1,(520,1160,1050),(480,1060,800),'day',1.),
+            ('s','d08f3ed2',2,(562,1050,1110),(450,960,800),'day',1.),('s','68500156',2,(1000,725,815),(1990,725,815),'day',1.05),
+            ('s','d997b6c8',1,(562,1200,1110),(540,1260,900),'day',1.1),('s','faf5f314',1,(562,900,1125),(540,960,1030),'day',1.),
+            ('s','aa2ebbc7',.5,(562,760,1125),(562,780,1085),'day',1.05),('s','73d86a59',1,(480,1050,1060),(440,1000,800),'dusk',1.12)]:K[z[1]]=z
+        CUT=[('carousel',1),('3d4fdcd1',.5),('9e1f57b0',.5),('b081872c',.5),('car',.5),('aerial',.5),('664d1882',.5),('tunnel',4),
+            ('flowers',1),('car',2),('9e1f57b0',3),('0d43927f',1),('2d2d935a',1),('6f0ae906',1),('c0fe0da0',1),('7281bcb3',1),('forest',1),
+            ('tsum',2),('68500156',2),('fcc8d4a2',1),('2a5a28fd',.5),('aa2ebbc7',.5),('faf5f314',1),('a2a455cc',1),
+            ('plaza',2),('d08f3ed2',2),('73d86a59',1),('404b1279',1),('36b39b03',1),('d997b6c8',1),
+            ('b081872c',2),('5129f9e1',2),('664d1882',1),('7f610238',2),('88b882a4',1),('0b631cc2',1),('busker',2),('1b3300f7',1),
+            ('aerial',3),('beam',1),('elephants',2),('ring',2),
+            ('f2029433',1),('38bcd555',.5),('ec2792d1',.5),('3d4fdcd1',1),('2ae6b1d8',1),('ec9377c2',2),('carousel',6),('fd45a8e0',6)]
     S=[(K[k][0],k,n)+K[k][3:] for k,n in CUT]
     S=[s[:3]+((1300,562,632),(720,562,632))+s[5:] if s[1]=='7f610238' else s for s in S]
 ST=[];b=0
 for s in S:ST.append(round(b*BF));b+=s[2]
-TOT=round(b*BF);ST.append(TOT);assert TOT==(900 if SHORT else 1440),TOT
+TOT=round(b*BF);ST.append(TOT);assert TOT==(1332 if FULL else 900 if SHORT else 1440),TOT
 XF={1:14,2:14,25:16}                      # crossfades into shot
 WHIP={6:1,8:-1,13:1,15:-1,17:1,18:-1}     # whip pans
 ZOOM={3,9,14,19,20,21,22,23,24}           # zoom punches
@@ -50,6 +66,9 @@ FLASH=(3,13,24);LAB=(11,12,24);END=25;TI=(18,34,106);TE=(40,54,34);LU=8
 if SHORT:
     XF={};WHIP={9:1,12:-1,15:1,20:1,22:-1,24:1};ZOOM={1,3,5,7,10,13,17,19,25,26,27,28,30,31}
     FLASH=(7,8,17,25,31);LAB=(17,18,31);END=32;TI=(76,88,140);TE=(8,24,10);LU=2
+if FULL:
+    WHIP={9:1,12:-1,14:1,17:1,20:-1,24:1,28:-1,34:1,37:-1,47:1};ZOOM={1,3,5,7,10,16,18,22,25,27,30,32,38,39,40,41,43,44,45,46,48}
+    FLASH=(7,8,17,30,38,48);LAB=(17,30,31,38,48);END=49
 yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
 VIG=(1-.24*np.clip((((xx-W/2)/(W*.75))**2+((yy-H/2)/(H*.68))**2),0,1.6)**1.4)[...,None].astype(np.float32)
 @functools.lru_cache(3)
@@ -79,7 +98,7 @@ def still(s,p,t):
         o=o*(1+m*(.24*np.sin(ph+t*5.5)))[...,None]
     return o
 def vid(s,i):
-    n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180}[s[1]]
+    n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180,'tsum':105,'plaza':105,'forest':66,'aerial':135,'beam':66,'elephants':105,'ring':105}[s[1]]
     if SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
         L=s[2]*BF;i=int(i+(26 if L>30 else 10)*(1-np.exp(-i/5))+(16*max(0,(i-L+9)/9)**2 if L>30 else 0))
         if s[1]=='carousel' and L<30:i+=60
@@ -97,7 +116,7 @@ def snow(o,t,amt):
 def grade(o,look,ex):
     o=np.clip(o*ex*1.05,0,1.3);o=np.where(o<1,np.clip(o,0,1)**(.86 if look in('day','snow') else .88),o).astype(np.float32)
     l=o@np.array([.114,.587,.299],np.float32);l=l[...,None]
-    sat={'day':1.14,'snow':1.12,'dusk':1.12,'night':1.18}[look]
+    sat={'day':1.14,'snow':1.12,'dusk':1.12,'night':1.18,'show':1.05}[look]
     # tame neon yellow/green, keep reds
     o=l+(o-l)*sat
     yel=np.clip(np.minimum(o[...,1],o[...,2])-o[...,0]-.25,0,1)[...,None]
@@ -136,7 +155,9 @@ def en(txt,size,tr):
     for c in txt:d.text((x,size),c,font=F,fill=255,anchor='lm');x+=F.getlength(c)+tr
     return np.asarray(im).astype(np.float32)/255
 T1=ar('يوم في موسكو','fonts/ArefRuqaa-Bold.ttf',168);T2=en('MOSCOW',54,30)
-LB={k:ar(v,'fonts/ElMessiri.ttf',76) for k,v in zip(LAB,('الكرملين','مسرح البولشوي','الساحة الحمراء'))}
+NAMES=('الكرملين','مسرح البولشوي','الساحة الحمراء'),('Kremlin','Bolshoi Theatre','Red Square')
+if FULL:NAMES=('تسوم','مسرح البولشوي','الكرملين','سيرك موسكو','الساحة الحمراء'),('TSUM','Bolshoi Theatre','Kremlin','Moscow Circus','Red Square')
+LB={k:ar(v,'fonts/ElMessiri.ttf',76) for k,v in zip(LAB,NAMES[0])}
 E1=ar('موسكو','fonts/ArefRuqaa-Bold.ttf',150);E2=ar('رأس السنة 2027','fonts/ElMessiri.ttf',68)
 BIG=ar('موسكو','fonts/ArefRuqaa-Bold.ttf',400);SHITA=ar('شتاء','fonts/ArefRuqaa-Bold.ttf',470)
 sm=lambda x:float(np.clip(x,0,1)**2*(3-2*np.clip(x,0,1)))
@@ -180,7 +201,7 @@ def behind(o,s,p,m,top,a,z,sub=None,sa=0): # big word locked to the head, person
     o=o*(1-.5*sd);o=o*(1-L)+L*np.array([.92,.97,1.],np.float32)
     return put(o,sub,yh-(SUBY if EN else 200),sa) if sub is not None else o
 def fade(f,a,b,i=16,u=14):return sm((f-a)/i)*sm((b-f)/u)
-TG=dict(zip(LAB,map(tag,('Kremlin','Bolshoi Theatre','Red Square') if EN else ('الكرملين','مسرح البولشوي','الساحة الحمراء')))) if SHORT else {}
+TG=dict(zip(LAB,map(tag,NAMES[EN]))) if SHORT else {}
 if EN:
     T1,_=caps('A DAY IN MOSCOW',860);T2=en('NEW YEAR 2027',50,14)
     BIG,_c=caps('MOSCOW',900,1100,.22);SHITA,_=caps('WINTER',860,1100,.22);E2=en('NEW YEAR 2027',58,14);SUBY=int(.78*_c+75)
@@ -196,7 +217,7 @@ def frame(f):
         k=(1-i/6)**2;o=shift(o,WHIP[j]*380*k,300*k)
     if SHORT:
         k=0;bt=f/BF;ph=f%BF
-        if 20<=bt<44:k=.03*np.exp(-ph/4)                 # pulse on every beat
+        if 20<=bt<(68 if FULL else 44):k=.03*np.exp(-ph/4)                 # pulse on every beat
         if j in FLASH:k+=.10*np.exp(-i/5)
         if k>.003 or j in FLASH:
             am=26*np.exp(-i/5) if j in FLASH else 0;z=1+k+am/300

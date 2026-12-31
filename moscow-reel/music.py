@@ -2,9 +2,12 @@ import os
 import numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
-SHORT=os.environ.get('REEL')=='short'
+FULL=os.environ.get('REEL')=='full'
+SHORT=FULL or os.environ.get('REEL')=='short'
 # bars, first bar of day/night/peak/close, length in seconds
 NB,DAY,NIGHT,PEAK,CLOSE,LEN=(12,2,5,8,11,30) if SHORT else (20,3,10,16,18,48)
+if FULL:NB,DAY,NIGHT,PEAK,CLOSE,LEN=18,2,5,12,17,44.4
+END=(NB-1)*4 if SHORT else 0                               # beat of the closing shot
 SR=48000;B=.6;N=int(SR*(LEN+1.5));rng=np.random.default_rng(7)
 drums=np.zeros((N,2));dry=np.zeros((N,2));wet=np.zeros((N,2))
 f=lambda m:440*2**((m-69)/12)
@@ -88,19 +91,19 @@ for b in range(NB):
     if lvl>=2:
         for i in range(8):
             m=c[i%3]-12;add(strings(m,.24,.01,1800),T+i*B/2,.10,-.4,.4)
-for b in(DAY,NIGHT,PEAK):add(boom(),b*4*B,.5,0,.5)
-add(boom(),(38 if SHORT else 62)*B,.3,0,.5)
-for b,d in((DAY,1.8),(NIGHT,2.4),(PEAK,2.4)):add(riser(d),b*4*B-d,.22,0,.4)
+for b in(DAY,NIGHT,PEAK)+((9,) if FULL else ()):add(boom(),b*4*B,.5,0,.5)
+add(boom(),(END-6 if SHORT else 62)*B,.3,0,.5)
+for b,d in((DAY,1.8),(NIGHT,2.4),(PEAK,2.4))+(((9,2.4),) if FULL else ()):add(riser(d),b*4*B-d,.22,0,.4)
 if SHORT:
     for i,q in enumerate((0,1,1.5,2,2.5,3,3.5)):          # hook: one hit per picture
         add(kick(),q*B,.6,0,0,drums);add(clap(),q*B,.22+.03*i,0,.4,drums)
     add(boom(),4*B,.6,0,.5)
-    for q in(4,9,11,14,17,20,22,24,28,33,35,38,44):add(whoosh(),q*B-.31,.30,.3*(-1)**q,.3,drums)
+    for q in((4,9,11,14,17,20,22,24,28,32,36,38,41,46,48,51,52,54,57,60,62,68) if FULL else (4,9,11,14,17,20,22,24,28,33,35,38,44)):add(whoosh(),q*B-.31,.30,.3*(-1)**q,.3,drums)
     tt=np.arange(N)/SR;duck=np.ones(N)
-    for q in range(8,44):
+    for q in range(8,END):
         k=tt-q*B;duck*=np.where(k>=0,1-.6*np.exp(-np.maximum(k,0)/.11),1)
     dry*=duck[:,None];wet*=(.35+.65*duck)[:,None]
-    for q in(4,20,32):                                     # a breath before each drop
+    for q in((4,20,36,48) if FULL else (4,20,32)):                                     # a breath before each drop
         a,b=int((q*B-.2)*SR),int(q*B*SR);dry[a:b]*=.12;drums[a:b]*=.25
 dry+=drums
 t=np.arange(int(2.6*SR))/SR
@@ -108,6 +111,6 @@ ir=np.stack([filt(rng.normal(size=len(t)),5000)*np.exp(-t*2.4) for _ in(0,1)],1)
 rv=np.stack([fftconvolve(filt(wet[:,i],180,'high'),ir[:,i])[:N] for i in(0,1)],1)
 x=dry+.75*rv
 for i in(0,1):x[:,i]=filt(x[:,i],28,'high')
-x=x[:LEN*SR];x[-int(1.2*SR):]*=np.linspace(1,0,int(1.2*SR))[:,None]**1.5
+x=x[:int(LEN*SR)];x[-int(1.2*SR):]*=np.linspace(1,0,int(1.2*SR))[:,None]**1.5
 x/=np.abs(x).max()*.62;x=np.tanh(x)*.9
 wavfile.write('music.wav',SR,(x*32767).astype(np.int16))
