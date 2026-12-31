@@ -29,7 +29,8 @@ S=[('v','tunnel',6,'day',1.0),('v','flowers',3,'day',1.0),
 ('s','ec9377c2',2,(480,1050,900),(500,1080,740),'night',1.05),
 ('v','carousel',8,'night',1.08),
 ('s','fd45a8e0',8,(602,940,945),(622,1090,740),'night',1.05)]
-FULL=os.environ.get('REEL')=='full'                 # the short cut plus the second batch, 44 s
+SOFT=os.environ.get('REEL')=='smooth'               # calm version: slow moves, dissolves, cleaner grade
+FULL=SOFT or os.environ.get('REEL')=='full'                 # the short cut plus the second batch, 44 s
 SHORT=FULL or os.environ.get('REEL')=='short'
 if SHORT: # 30 s cut: (shot, beats)
     K={s[1]:s for s in S}
@@ -54,11 +55,17 @@ if SHORT: # 30 s cut: (shot, beats)
             ('b081872c',2),('5129f9e1',2),('664d1882',1),('7f610238',2),('88b882a4',1),('0b631cc2',1),('busker',2),('1b3300f7',1),
             ('aerial',3),('beam',1),('elephants',2),('ring',2),
             ('f2029433',1),('38bcd555',.5),('ec2792d1',.5),('3d4fdcd1',1),('2ae6b1d8',1),('ec9377c2',2),('carousel',6),('fd45a8e0',6)]
+    if SOFT:
+        CUT=[('tunnel',8),('flowers',4),('car',4),('9e1f57b0',6),('0d43927f',3),('2d2d935a',3),('6f0ae906',4),
+            ('c0fe0da0',4),('7281bcb3',3),('forest',4),('a2a455cc',3),('tsum',6),('68500156',6),('fcc8d4a2',3),('2a5a28fd',3),
+            ('aa2ebbc7',3),('faf5f314',3),('plaza',5),('d08f3ed2',5),('73d86a59',4),('404b1279',4),('36b39b03',4),('d997b6c8',4),
+            ('b081872c',4),('5129f9e1',4),('7f610238',4),('0b631cc2',4),('busker',5),('1b3300f7',4),('f2029433',3),('3d4fdcd1',4),
+            ('aerial',5),('beam',3),('elephants',4),('ring',4),('ec9377c2',4),('carousel',6),('fd45a8e0',6)]
     S=[(K[k][0],k,n)+K[k][3:] for k,n in CUT]
     S=[s[:3]+((1300,562,632),(720,562,632))+s[5:] if s[1]=='7f610238' else s for s in S]
 ST=[];b=0
 for s in S:ST.append(round(b*BF));b+=s[2]
-TOT=round(b*BF);ST.append(TOT);assert TOT==(1332 if FULL else 900 if SHORT else 1440),TOT
+TOT=round(b*BF);ST.append(TOT);assert TOT==(2880 if SOFT else 1332 if FULL else 900 if SHORT else 1440),TOT
 XF={1:14,2:14,25:16}                      # crossfades into shot
 WHIP={6:1,8:-1,13:1,15:-1,17:1,18:-1}     # whip pans
 ZOOM={3,9,14,19,20,21,22,23,24}           # zoom punches
@@ -69,19 +76,59 @@ if SHORT:
 if FULL:
     WHIP={9:1,12:-1,14:1,17:1,20:-1,24:1,28:-1,34:1,37:-1,47:1};ZOOM={1,3,5,7,10,16,18,22,25,27,30,32,38,39,40,41,43,44,45,46,48}
     FLASH=(7,8,17,30,38,48);LAB=(17,30,31,38,48);END=49
+XD=22                                        # dissolve length, frames
+if SOFT:
+    WHIP={};ZOOM=();FLASH=();TI=(22,44,128);TE=(26,46,10);END=len(S)-1
+    XF={j:XD for j in range(1,len(S))};LAB=[[s[1] for s in S].index(k) for k in('tsum','b081872c','5129f9e1','aerial','carousel')]
 yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
 VIG=(1-.24*np.clip((((xx-W/2)/(W*.75))**2+((yy-H/2)/(H*.68))**2),0,1.6)**1.4)[...,None].astype(np.float32)
 @functools.lru_cache(3)
 def src(k):
-    im=cv2.imread(U+k+'-image.jpg').astype(np.float32)/255
+    im=cv2.imread(U+k+'-image.jpg')
+    if SOFT and LOOK[k] in('night','dusk') and k not in FACE:              # clean the phone noise once and keep the result
+        c=f'fr/_{k}.png'
+        if not os.path.exists(c):cv2.imwrite(c,cv2.fastNlMeansDenoisingColored(im,None,3,6,5,13))
+        im=cv2.imread(c)
+    im=im.astype(np.float32)/255
     g=im.max(2);op=cv2.morphologyEx(g,cv2.MORPH_OPEN,np.ones((13,13)))
     tw=np.clip((g-op-.18)*3,0,1)*np.clip((g-.55)*3,0,1)
     tw=cv2.GaussianBlur(cv2.dilate(tw,np.ones((3,3))),(0,0),1.5)
-    im=np.clip(im+.35*(im-cv2.GaussianBlur(im,(0,0),1.6)),0,1)
+    im=np.clip(im+(.12 if SOFT and k in FACE else .35)*(im-cv2.GaussianBlur(im,(0,0),1.6)),0,1)
     return im,tw
+FACE=('fd45a8e0','9e1f57b0','d08f3ed2')         # portraits: gentle treatment, natural skin
+LOOK={s[1]:s[5] for s in S if s[0]=='s'}
+@functools.lru_cache(None)
+def tone(k,look): # per-shot correction: black/white points, neutral whites, brightness
+    c=f'{U}{k}-image.jpg';im=cv2.imread(c if os.path.exists(c) else f'fr/{k}/0060.jpg')
+    im=cv2.resize(im,(270,480),interpolation=cv2.INTER_AREA).astype(np.float32)/255;l=im@np.array([.114,.587,.299],np.float32)
+    lo,hi=np.percentile(l,(.7,99.3));lo=min(lo,.10)*(.3 if k in FACE else .8);hi=max(hi,.72);hi=1-(1-hi)*.75;wb=np.ones(3,np.float32)
+    if look in('day','snow'):
+        sat=im.max(2)-im.min(2);m=(l>np.percentile(l,60))&(sat<.14)
+        if m.mean()>.04:w=im[m].mean(0);wb=(1+.75*(w.mean()/w-1)).astype(np.float32)
+    md=float(np.clip((l-lo)/(hi-lo),.001,1).mean());tg={'day':.52,'snow':.55,'dusk':.42,'night':.37,'show':.33}[look]
+    g=float(np.clip(np.log(tg)/np.log(md),.74,1.12))
+    return lo,hi,wb,g
+def grade2(o,look,k):
+    lo,hi,wb,g=tone(k,look)
+    o=np.clip((o*wb-lo)/(hi-lo),0,1.2).astype(np.float32);l=(o@np.array([.114,.587,.299],np.float32))[...,None]
+    o=o*(np.clip(l,.004,1)**(g-1))                              # brightness on luminance, so colours stay true
+    l=(o@np.array([.114,.587,.299],np.float32))[...,None]
+    q=cv2.resize(l,(W//4,H//4),interpolation=cv2.INTER_AREA)
+    base=cv2.resize(cv2.bilateralFilter(q,0,.18,9),(W,H))[...,None]
+    d=np.clip(l-base,-.25,.25);o=o+d*(.10 if k in FACE else .15 if look=='show' else .38)*np.clip(1.4-abs(2*l-1),0,1)      # clarity
+    l=(o@np.array([.114,.587,.299],np.float32))[...,None];sat=o.max(2,keepdims=True)-o.min(2,keepdims=True)
+    v={'day':.40,'snow':.34,'dusk':.32,'night':.24,'show':.05}[look];o=l+(o-l)*(1+v*(.35 if k in FACE else 1)*(1-np.clip(sat*1.3,0,1)))        # vibrance
+    c=np.clip(o,0,1);m=.12 if k in FACE else .28;o=c*(1-m)+c*c*(3-2*c)*m
+    if look in('dusk','night'):                                 # sodium-lamp haze out of skies and shadows, lights stay gold
+        l=(o@np.array([.114,.587,.299],np.float32))[...,None];y=np.clip((np.minimum(o[...,1],o[...,2])-o[...,0])*7,0,1)[...,None]
+        o=o+(l*np.array([1.05,.99,.99],np.float32)-o)*y*np.clip(1-(o[...,2:]-o[...,1:2])*7,0,1)*(0 if k in FACE else .72)*np.clip((.52-l)/.2,0,1)
+        hi_=np.clip((l-.45)*1.8,0,1);o=o+hi_*np.array([-.025,.0,.018],np.float32)
+    q=cv2.GaussianBlur(cv2.resize(np.clip(o-.72,0,1),(W//4,H//4),interpolation=cv2.INTER_AREA),(0,0),10)
+    o=1-(1-np.clip(o,0,1))*(1-np.clip(cv2.resize(q,(W,H))*(.10 if look in('day','snow') else .45),0,1))
+    return o*(.55+.45*VIG)
 def cam(s,p,h,w):
     a,b=np.array(s[3],float),np.array(s[4],float)
-    q=1-(1-min(max(p,0),1))**4;e=.42*p+.58*q if SHORT else .7*p+.3*q
+    q=1-(1-min(max(p,0),1))**4;e=.92*p if SOFT else .42*p+.58*q if SHORT else .7*p+.3*q
     c=a+(b-a)*e
     # widths interpolate geometrically so the push feels constant
     ww=a[2]*(b[2]/a[2])**e;ww=min(ww,w,h*W/H);k=w/1125 if w<h else 1
@@ -99,10 +146,11 @@ def still(s,p,t):
     return o
 def vid(s,i):
     n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180,'tsum':105,'plaza':105,'forest':66,'aerial':135,'beam':66,'elephants':105,'ring':105}[s[1]]
-    if SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
+    if SOFT:n=len(os.listdir(f'fr/{s[1]}'))
+    elif SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
         L=s[2]*BF;i=int(i+(26 if L>30 else 10)*(1-np.exp(-i/5))+(16*max(0,(i-L+9)/9)**2 if L>30 else 0))
         if s[1]=='carousel' and L<30:i+=60
-    im=cv2.imread(f'fr/{s[1]}/{min(max(i+15,1),n):04d}.jpg').astype(np.float32)/255
+    im=cv2.imread(f'fr/{s[1]}/{min(max(i+(1 if SOFT else 15),1),n):04d}.jpg').astype(np.float32)/255
     return im
 def snow(o,t,amt):
     r=np.random.default_rng(11);L=np.zeros((H,W),np.float32)
@@ -134,6 +182,8 @@ def content(j,f):
     s=S[j];i=f-ST[j];n=s[2]*BF;t=f/30
     if s[0]=='v':o=vid(s,i);look,ex=s[3],s[4]
     else:o=still(s,i/n,t);look,ex=s[5],s[6]
+    if SOFT:
+        o=grade2(o,look,s[1]);return snow(o,t*.6,.55) if look=='snow' else o
     if look=='snow':o=snow(o,t,.75)
     return grade(o,look,ex)
 def shift(o,dx,k):
@@ -184,8 +234,11 @@ def tag(txt): # location pill with a pin
     d.ellipse((cx-19*k,cy-19*k,cx+19*k,cy+19*k),fill=255);d.polygon([(cx-17*k,cy+9*k),(cx+17*k,cy+9*k),(cx,cy+38*k)],fill=255);d.ellipse((cx-7*k,cy-7*k,cx+7*k,cy+7*k),fill=0);B=B.resize((w,h),3)
     ImageDraw.Draw(B).text(((w+92)/2-6 if EN else (w-92)/2+6,h/2),txt,font=F,fill=255,anchor='mm',**D)
     return np.asarray(A)/255.,np.asarray(B)/255.
-def pill(o,ab,yc,t): # t: frames since the shot began; pops in with a slight overshoot
+def pill(o,ab,yc,t,al=1): # t: frames since the shot began; pops in with a slight overshoot
     if t<0:return o
+    if SOFT:
+        A,B=ab;a,b=[cv2.warpAffine(q.astype(np.float32),np.array([[1,0,W/2-A.shape[1]/2],[0,1,yc-A.shape[0]/2]]),(W,H))[...,None]*al for q in(A,B)]
+        o=o*(1-a)+(cv2.blur(o,(41,41))*.45)*a;return o*(1-b)+b*np.array([.95,.98,1.],np.float32)
     x=min(t/9,1);z=max(.05,1+2.2*(x-1)**3+1.2*(x-1)**2);A,B=ab
     M=np.array([[z,0,W/2-z*A.shape[1]/2],[0,z,yc-z*A.shape[0]/2]])
     a,b=[cv2.warpAffine(q.astype(np.float32),M,(W,H))[...,None]*min(1,t/4) for q in(A,B)]
@@ -210,12 +263,12 @@ def frame(f):
     o=content(j,f)
     n=j+1
     if j in XF and i<XF[j]:
-        a=sm((i+1)/(XF[j]+1));o=content(j-1,f)*(1-a)+o*a
+        a=sm((i+1)/(XF[j]+1));p=content(j-1,f);o=np.sqrt(np.clip(p,0,1)**2*(1-a)+np.clip(o,0,1)**2*a) if SOFT else p*(1-a)+o*a
     if n in WHIP and rem<=4:
         k=(5-rem)/4;o=shift(o,-WHIP[n]*380*k**2,300*k)
     if j in WHIP and i<6:
         k=(1-i/6)**2;o=shift(o,WHIP[j]*380*k,300*k)
-    if SHORT:
+    if SHORT and not SOFT:
         k=0;bt=f/BF;ph=f%BF
         if 20<=bt<(68 if FULL else 44):k=.03*np.exp(-ph/4)                 # pulse on every beat
         if j in FLASH:k+=.10*np.exp(-i/5)
@@ -231,10 +284,11 @@ def frame(f):
     if (f<TI[2]+4 and not SHORT) or (SHORT and TI[0]-4<f<TI[2]+4):
         a=fade(f,TI[0],TI[2]);o=put(o,T1,640,a,rise=22*(1-sm((f-TI[0])/26)),blur=9*(1-sm((f-TI[0])/20)))
         o=put(o,T2,815,fade(f,TI[1],TI[2]))
-    if SHORT and j in LB:o=pill(o,TG[j],1400,i-2)
-    if SHORT and j==10:o=behind(o,S[j],i/(S[j][2]*BF),SHITA,1068,sm(i/7),1.18-.18*sm(i/12)+.0012*i)
+    if SHORT and j in LB:o=pill(o,TG[j],1400,i-2,fade(i,XD-4,min(rem+i,100)-2))
+    if SOFT and S[j][1]=='9e1f57b0':o=behind(o,S[j],i/(S[j][2]*BF),SHITA,1068,fade(i,XD,rem+i-2,20,18),1.05-.05*sm((i-XD)/40)+.0004*i)
+    elif SHORT and not SOFT and j==10:o=behind(o,S[j],i/(S[j][2]*BF),SHITA,1068,sm(i/7),1.18-.18*sm(i/12)+.0012*i)
     if SHORT and j==END:
-        o=behind(o,S[j],i/(S[j][2]*BF),BIG,1028,sm((i-TE[0])/8),1.2-.2*sm((i-TE[0])/14)+.0008*i,E2,sm((i-TE[1])/12))
+        o=behind(o,S[j],i/(S[j][2]*BF),BIG,1028,sm((i-TE[0])/8),1.05-.05*sm((i-TE[0])/40)+.0004*i if SOFT else 1.2-.2*sm((i-TE[0])/14)+.0008*i,E2,sm((i-TE[1])/12))
     if j in LB and not SHORT:
         a=fade(f,ST[j]+(3 if SHORT else 10),ST[j+1]-(LU if j!=LAB[2] else 60),6 if SHORT else 10,LU+2 if SHORT else 8);o=put(o,LB[j],1430,a,rise=14*(1-sm(i/22)))
     if j==END and not SHORT:
@@ -242,8 +296,8 @@ def frame(f):
         o=put(o,E1,430,fade(f,ST[j]+TE[0],TOT+40),rise=18*(1-sm((i-TE[0])/24)),blur=8*(1-sm((i-TE[0])/18)))
         o=put(o,E2,590,fade(f,ST[j]+TE[1],TOT+40))
     g=np.random.default_rng(f).normal(0,1,(H//2,W//2)).astype(np.float32)
-    o=o+cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]*.016
-    o=o*(1 if SHORT else sm((f+1)/16))*(sm((TOT-1-f)/24) if f>TOT-26 else 1)
+    o=o+cv2.resize(g,(W,H),interpolation=cv2.INTER_LINEAR)[...,None]*(.005 if SOFT else .016)
+    o=o*(1 if SHORT and not SOFT else sm((f+1)/16))*(sm((TOT-1-f)/24) if f>TOT-26 else 1)
     return (np.clip(o,0,1)*255+.5).astype(np.uint8)
 if __name__=='__main__':
     if sys.argv[1]=='p':
@@ -253,6 +307,6 @@ if __name__=='__main__':
         cv2.imwrite(sys.argv[2],np.vstack([np.hstack(ims[r:r+8]) for r in range(0,len(ims),8)]))
     else:
         a,b=int(sys.argv[1]),int(sys.argv[2])
-        P=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {W}x{H} -r 30 -i - -c:v libx264 -preset veryfast -crf 12 -pix_fmt yuv420p -threads 1 seg_{a:04d}.mp4'.split(),stdin=subprocess.PIPE)
+        P=subprocess.Popen(f'ffmpeg -v error -y -f rawvideo -pix_fmt bgr24 -s {W}x{H} -r 30 -i - -c:v libx264 -preset veryfast -crf 10 -pix_fmt yuv420p -threads 1 seg_{a:04d}.mp4'.split(),stdin=subprocess.PIPE)
         for f in range(a,b):P.stdin.write(frame(f).tobytes())
         P.stdin.close();sys.exit(P.wait())

@@ -2,11 +2,13 @@ import os
 import numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
+SOFT=os.environ.get('REEL')=='smooth'
 FULL=os.environ.get('REEL')=='full'
 SHORT=FULL or os.environ.get('REEL')=='short'
 # bars, first bar of day/night/peak/close, length in seconds
 NB,DAY,NIGHT,PEAK,CLOSE,LEN=(12,2,5,8,11,30) if SHORT else (20,3,10,16,18,48)
 if FULL:NB,DAY,NIGHT,PEAK,CLOSE,LEN=18,2,5,12,17,44.4
+if SOFT:NB,DAY,NIGHT,PEAK,CLOSE,LEN=40,4,24,31,38,96         # calm piano and strings, builds slowly
 END=(NB-1)*4 if SHORT else 0                               # beat of the closing shot
 SR=48000;B=.6;N=int(SR*(LEN+1.5));rng=np.random.default_rng(7)
 drums=np.zeros((N,2));dry=np.zeros((N,2));wet=np.zeros((N,2))
@@ -54,6 +56,7 @@ for b in range(NB):
     if b==NB-2:r,c=(36,[60,64,67]) if SHORT else (34,[62,65,70])
     if b==NB-1:r,c=41,[60,65,69]
     lvl=0 if b<DAY else 1 if b<NIGHT else 2 if b<PEAK else 3 if b<CLOSE else 0
+    if SOFT and 12<=b<22:lvl=2
     for i,m in enumerate(c):
         add(strings(m-(12 if lvl<2 else 0),4*B+.5,.6,[900,1300,2000,2800][lvl]),T,[.05,.055,.065,.085][lvl],[-.5,0,.5][i],.6)
     add(strings(r,4*B+.4,.3,350),T,[.06,.12,.15,.18][lvl],0,.1)
@@ -84,16 +87,16 @@ for b in range(NB):
         if lvl==1:
             for i in(0,3,6):add(strings(c[i//3%3],.3,.01,2500),T+i*B/2,.10,.3,.5)
     if lvl and not SHORT:
-        for bt in ([0,2] if lvl==1 else range(4)):add(kick(),T+bt*B,.42+.08*lvl,0,.05)
+        for bt in ([0,2] if lvl==1 else range(4)):add(kick(),T+bt*B,(.24 if SOFT else .42)+.08*lvl,0,.05)
         for i in range(8 if lvl==1 else 16):
             s=B/2 if lvl==1 else B/4
             add(shaker(),T+i*s,.05*(1 if i%2 else .5),.3,.2)
     if lvl>=2:
         for i in range(8):
             m=c[i%3]-12;add(strings(m,.24,.01,1800),T+i*B/2,.10,-.4,.4)
-for b in(DAY,NIGHT,PEAK)+((9,) if FULL else ()):add(boom(),b*4*B,.5,0,.5)
-add(boom(),(END-6 if SHORT else 62)*B,.3,0,.5)
-for b,d in((DAY,1.8),(NIGHT,2.4),(PEAK,2.4))+(((9,2.4),) if FULL else ()):add(riser(d),b*4*B-d,.22,0,.4)
+for b in(DAY,NIGHT,PEAK)+((9,) if FULL else (12,) if SOFT else ()):add(boom(),b*4*B,.5,0,.5)
+add(boom(),(154 if SOFT else END-6 if SHORT else 62)*B,.3,0,.5)
+for b,d in((DAY,1.8),(NIGHT,2.4),(PEAK,2.4))+(((9,2.4),) if FULL else ((12,2.4),) if SOFT else ()):add(riser(d),b*4*B-d,.22,0,.4)
 if SHORT:
     for i,q in enumerate((0,1,1.5,2,2.5,3,3.5)):          # hook: one hit per picture
         add(kick(),q*B,.6,0,0,drums);add(clap(),q*B,.22+.03*i,0,.4,drums)

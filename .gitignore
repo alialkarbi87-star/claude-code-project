@@ -11,7 +11,7 @@ media/
 *.jpeg
 *.png
 # build intermediates
-fr/
+fr
 *.trf
 l.txt
 # python
@@ -19,5 +19,5 @@ __pycache__/
 v/
 .venv/
 # person cutouts and model
-masks/
+masks
 *.onnx
