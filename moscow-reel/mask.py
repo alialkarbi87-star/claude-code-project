@@ -7,7 +7,7 @@ def run(im):
     x=((x/x.max()-[.485,.456,.406])/[.229,.224,.225]).transpose(2,0,1)[None].astype(np.float32)
     m=net.run(None,{n:x})[0][0,0];m=(m-m.min())/(m.max()-m.min())
     return cv2.resize(m,(im.shape[1],im.shape[0]),interpolation=cv2.INTER_CUBIC)
-for k,(x0,y0,x1,y1) in {'fd45a8e0':(330,960,960,2000),'9e1f57b0':(260,1010,840,2000),'3534b6a9':(430,460,1125,1500)}.items():
+for k,(x0,y0,x1,y1) in {'fd45a8e0':(330,960,960,2000),'9e1f57b0':(260,1010,840,2000)}.items():
     im=cv2.imread(f'{media}/{k}-image.jpg')
     if im is None:continue
     q=im.shape[1]/1125
