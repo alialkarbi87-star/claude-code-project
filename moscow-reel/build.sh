@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
-# Usage: MEDIA_DIR=/path/to/originals [REEL=short|full|smooth|story [REEL_LANG=en]] ./build.sh
-# Builds moscow_reel.mp4 (48 s) or, with REEL=short / full, the 30 s / 44 s cut; REEL=smooth, the calm 96 s one; REEL=story, 2026 to 2027 in 37 s (PACE=18 for 48 s).
+# Usage: MEDIA_DIR=/path/to/originals [REEL=short|full|smooth|story|calm [REEL_LANG=en]] ./build.sh
+# Builds moscow_reel.mp4 (48 s) or, with REEL=short / full, the 30 s / 44 s cut; REEL=smooth, the calm 96 s one; REEL=story, 2026 to 2027 in 37 s (PACE=18 for 48 s); REEL=calm, the same story in 30 s.
 set -euo pipefail
 cd "$(dirname "$0")"
 export MEDIA_DIR="${MEDIA_DIR:-media}"
 PY="${PYTHON:-python3}"
 if [ "${REEL:-}" = short ]; then PART=225 OUT="moscow_reel_30s${REEL_LANG:+_$REEL_LANG}.mp4"
 elif [ "${REEL:-}" = full ]; then PART=333 OUT="moscow_reel_44s${REEL_LANG:+_$REEL_LANG}.mp4"
+elif [ "${REEL:-}" = calm ]; then export REEL_LANG=en; PART=225 OUT=moscow_reel_calm_30s.mp4
 elif [ "${REEL:-}" = story ]; then export REEL_LANG=en PACE="${PACE:-14}"; PART=$((PACE * 20)) OUT=moscow_reel_2026_2027.mp4
 elif [ "${REEL:-}" = smooth ]; then PART=720 OUT="moscow_reel_smooth${REEL_LANG:+_$REEL_LANG}.mp4"
 else PART=360 OUT=moscow_reel.mp4; fi
@@ -44,6 +45,15 @@ if [ "$REEL" = full ]; then
   # landscape circus clips: a wide crop melted into a blurred copy of itself
   WIDE=800:720:210:0 prep elephants 78fa9029-IMG_5642.mp4 4.6 3.6 1 0
   WIDE=640:720:310:0 prep ring      6fccee6e-IMG_5645.mp4 0.2 3.6 1 0
+fi
+if [ "$REEL" = calm ]; then # locked or very slow camera, stabilised and enlarged in one step
+  steady() { # name file start seconds crop smoothing
+    ffmpeg -v error -y -ss "$3" -t "$4" -i "$MEDIA_DIR/$2" -vf hqdn3d=2:1.5:4:4 -c:v libx264 -crf 6 -preset veryfast -an "clean_$1.mp4"
+    rm -f "fr/$1"/*.jpg; "$PY" steady.py "clean_$1.mp4" 0 "$4" 1 "$5" "$6" "fr/$1"
+  }
+  steady tunnel   2b581102-IMG_5486.mp4 0.5 2.5 1.10 40
+  steady aerial   33e05a04-IMG_5635.mp4 1   2.4 1.35 60
+  steady carousel c9eab29f-IMG_8545.mov 8   5.2 1.09 0
 fi
 if [ "$REEL" = smooth ] || [ "$REEL" = story ]; then # slow motion where the source is 60 fps, light denoise, top JPEG quality
   Q=1 DN=hqdn3d=2:1.5:4:4

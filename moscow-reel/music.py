@@ -2,8 +2,9 @@ import os
 import numpy as np
 from scipy.signal import butter,sosfilt,fftconvolve
 from scipy.io import wavfile
-STORY=os.environ.get('REEL')=='story'
-SOFT=os.environ.get('REEL')=='smooth'
+CALM=os.environ.get('REEL')=='calm'
+STORY=CALM or os.environ.get('REEL')=='story'
+SOFT=os.environ.get('REEL')=='smooth'                   # (story and calm use the default arrangement)
 FULL=os.environ.get('REEL')=='full'
 SHORT=FULL or os.environ.get('REEL')=='short'
 # bars, first bar of day/night/peak/close, length in seconds
@@ -11,7 +12,8 @@ NB,DAY,NIGHT,PEAK,CLOSE,LEN=(12,2,5,8,11,30) if SHORT else (20,3,10,16,18,48)
 if FULL:NB,DAY,NIGHT,PEAK,CLOSE,LEN=18,2,5,12,17,44.4
 if SOFT:NB,DAY,NIGHT,PEAK,CLOSE,LEN=40,4,24,31,38,96         # calm piano and strings, builds slowly
 B=.6
-if STORY:PACE=int(os.environ.get('PACE') or 14)/18;B*=PACE;LEN*=PACE
+if CALM:NB,DAY,NIGHT,PEAK,CLOSE,LEN,B=12,1,5,9,11,30,.625
+elif STORY:PACE=int(os.environ.get('PACE') or 14)/18;B*=PACE;LEN*=PACE
 END=(NB-1)*4 if SHORT else 0                               # beat of the closing shot
 SR=48000;N=int(SR*(LEN+1.5));rng=np.random.default_rng(7)
 drums=np.zeros((N,2));dry=np.zeros((N,2));wet=np.zeros((N,2))
@@ -98,7 +100,7 @@ for b in range(NB):
         for i in range(8):
             m=c[i%3]-12;add(strings(m,.24,.01,1800),T+i*B/2,.10,-.4,.4)
 for b in(DAY,NIGHT,PEAK)+((9,) if FULL else (12,) if SOFT else ()):add(boom(),b*4*B,.5,0,.5)
-add(boom(),(154 if SOFT else END-6 if SHORT else 62)*B,.3,0,.5)
+add(boom(),(34 if CALM else 154 if SOFT else END-6 if SHORT else 62)*B,.3,0,.5)
 for b,d in((DAY,1.8),(NIGHT,2.4),(PEAK,2.4))+(((9,2.4),) if FULL else ((12,2.4),) if SOFT else ()):add(riser(d),b*4*B-d,.22,0,.4)
 if SHORT:
     for i,q in enumerate((0,1,1.5,2,2.5,3,3.5)):          # hook: one hit per picture
@@ -112,12 +114,12 @@ if SHORT:
     for q in((4,20,36,48) if FULL else (4,20,32)):                                     # a breath before each drop
         a,b=int((q*B-.2)*SR),int(q*B*SR);dry[a:b]*=.12;drums[a:b]*=.25
 if STORY: # countdown hits, a breath, then midnight bells
-    for i,q in enumerate((58,60,62)):
+    for i,q in enumerate((32.33,33.55,34.77) if CALM else (58,60,62)):
         for m in(50,62,69):add(piano(m,2.5,1.),q*B,.17,0,.8)
         add(boom(),q*B,.30+.05*i,0,.5);add(bell(86),q*B,.09,0,.9)
-    add(boom(),66.6*B,.5,0,.5);add(riser(1.4),66.6*B-1.4,.16,0,.4)          # the year rolls over
-    a,b=int((64*B-.22)*SR),int(64*B*SR);dry[a:b]*=.15
-    for i,m in enumerate((74,81,86,89,93,98)*2):add(bell(m,3.),(64+i*.5)*B,.075,.5*(-1)**i,1.)
+    DROP=36 if CALM else 64;R=DROP+(2 if CALM else 2.6);add(boom(),R*B,.5,0,.5);add(riser(1.1),R*B-1.1,.14,0,.4)          # the year rolls over
+    a,b=int((DROP*B-.22)*SR),int(DROP*B*SR);dry[a:b]*=.15
+    for i,m in enumerate((74,81,86,89,93,98)*2):add(bell(m,3.),(DROP+i*.5)*B,.075,.5*(-1)**i,1.)
 dry+=drums
 t=np.arange(int(2.6*SR))/SR
 ir=np.stack([filt(rng.normal(size=len(t)),5000)*np.exp(-t*2.4) for _ in(0,1)],1);ir[:int(.02*SR)]=0;ir/=np.sqrt((ir**2).sum(0))

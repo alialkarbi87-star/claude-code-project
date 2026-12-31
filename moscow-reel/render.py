@@ -29,8 +29,9 @@ S=[('v','tunnel',6,'day',1.0),('v','flowers',3,'day',1.0),
 ('s','ec9377c2',2,(480,1050,900),(500,1080,740),'night',1.05),
 ('v','carousel',8,'night',1.08),
 ('s','fd45a8e0',8,(602,940,945),(622,1090,740),'night',1.05)]
-STORY=os.environ.get('REEL')=='story'                # 48 s: the last days of 2026, countdown, 2027
-PACE=int(os.environ.get('PACE') or 14)/18 if STORY else 1  # output frames per beat / 18; 14 gives 37 s, 18 gives 48 s
+CALM=os.environ.get('REEL')=='calm'                  # the story in 30 s: 12 shots, steady camera, long dissolves
+STORY=CALM or os.environ.get('REEL')=='story'                # 48 s: the last days of 2026, countdown, 2027
+PACE=18.75/18 if CALM else int(os.environ.get('PACE') or 14)/18 if STORY else 1  # output frames per beat / 18; 14 gives 37 s, 18 gives 48 s
 SOFT=STORY or os.environ.get('REEL')=='smooth'               # calm version: slow moves, dissolves, cleaner grade
 FULL=SOFT or os.environ.get('REEL')=='full'                 # the short cut plus the second batch, 44 s
 SHORT=FULL or os.environ.get('REEL')=='short'
@@ -71,11 +72,18 @@ if SHORT: # 30 s cut: (shot, beats)
             ('36b39b03',3),('404b1279',3),('d997b6c8',2),('b081872c',3),('5129f9e1',3),('3d4fdcd1',2),
             ('aerial',4),('elephants',3),('ring',3),('ec9377c2',2),('f2029433',2),('1b3300f7',2),
             ('carousel',8),('5a7f57fd',8)]
+    if CALM:
+        CUT=[('tunnel',5),('6f0ae906',4),('0d43927f',3),('fcc8d4a2',3),('716951d6',3),('404b1279',3),('b081872c',4),('5129f9e1',3),
+            ('aerial',4),('ec9377c2',4),('carousel',6),('5a7f57fd',6)]
+        K['716951d6']=('s','716951d6',3,(1640,725,815),0,'day',1.05)
+        for k,c in {'6f0ae906':(562,985,1100),'0d43927f':(530,950,1040),'fcc8d4a2':(500,1080,960),'404b1279':(600,960,1000),'b081872c':(562,1110,1000),
+            '5129f9e1':(620,1000,980),'ec9377c2':(500,1060,900),'5a7f57fd':(562,990,1110),'716951d6':(2060,725,815)}.items():
+            K[k]=K[k][:3]+(c,(c[0],c[1],c[2]*(1-.011*dict(CUT)[k])))+K[k][5:]      # same slow, centred push on every photo
     S=[(K[k][0],k,n)+K[k][3:] for k,n in CUT]
     S=[s[:3]+((1300,562,632),(720,562,632))+s[5:] if s[1]=='7f610238' else s for s in S]
 ST=[];b=0
 for s in S:ST.append(round(b*BF));b+=s[2]
-TOT=round(b*BF);ST.append(TOT);assert TOT==(1440 if STORY else 2880 if SOFT else 1332 if FULL else 900 if SHORT else 1440),TOT
+TOT=round(b*BF);ST.append(TOT);assert TOT==(864 if CALM else 1440 if STORY else 2880 if SOFT else 1332 if FULL else 900 if SHORT else 1440),TOT
 XF={1:14,2:14,25:16}                      # crossfades into shot
 WHIP={6:1,8:-1,13:1,15:-1,17:1,18:-1}     # whip pans
 ZOOM={3,9,14,19,20,21,22,23,24}           # zoom punches
@@ -86,7 +94,7 @@ if SHORT:
 if FULL:
     WHIP={9:1,12:-1,14:1,17:1,20:-1,24:1,28:-1,34:1,37:-1,47:1};ZOOM={1,3,5,7,10,16,18,22,25,27,30,32,38,39,40,41,43,44,45,46,48}
     FLASH=(7,8,17,30,38,48);LAB=(17,30,31,38,48);END=49
-XD=14 if STORY else 22                                        # dissolve length, frames
+XD=20 if CALM else 14 if STORY else 22                                        # dissolve length, frames
 if SOFT:
     WHIP={};ZOOM=();FLASH=();TI=(22,44,128);TE=(26,46,10);END=len(S)-1
     XF={j:XD for j in range(1,len(S))};LAB=[] if STORY else [[s[1] for s in S].index(k) for k in('tsum','b081872c','5129f9e1','aerial','carousel')]
@@ -151,6 +159,8 @@ def cam(s,p,h,w):
     return np.array([[sc,0,-x*sc],[0,sc,-y*sc]],np.float64)
 def still(s,p,t):
     im,tw=src(s[1]);h,w=im.shape[:2];M=cam(s,p,h,w)
+    if CALM: # drawn at twice the size, then averaged down: no crawling or shimmer on fine detail
+        return cv2.resize(cv2.warpAffine(im,M*2+np.array([[0,0,.5],[0,0,.5]]),(2*W,2*H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT),(W,H),interpolation=cv2.INTER_AREA)
     o=cv2.warpAffine(im,M,(W,H),flags=cv2.INTER_CUBIC,borderMode=cv2.BORDER_REFLECT)
     m=cv2.warpAffine(tw,M,(W,H),flags=cv2.INTER_LINEAR)
     if s[5] in('night','dusk'):
@@ -162,7 +172,8 @@ def vid(s,i):
     n={'tunnel':214,'flowers':180,'busker':240,'carousel':180,'car':180,'tsum':105,'plaza':105,'forest':66,'aerial':135,'beam':66,'elephants':105,'ring':105}.get(s[1])
     if SOFT:
         n=len(os.listdir(f'fr/{s[1]}'))
-        if PACE<1:i=round(i*PACE)*(2 if s[1] in('car','aerial','elephants','ring') else 1)   # slow motion back to real time
+        if CALM:i=round(i*PACE+1e-3)
+        elif PACE<1:i=round(i*PACE)*(2 if s[1] in('car','aerial','elephants','ring') else 1)   # slow motion back to real time
     elif SHORT: # speed ramp: rush in, settle, and rush out of the longer shots
         L=s[2]*BF;i=int(i+(26 if L>30 else 10)*(1-np.exp(-i/5))+(16*max(0,(i-L+9)/9)**2 if L>30 else 0))
         if s[1]=='carousel' and L<30:i+=60
@@ -199,7 +210,7 @@ def content(j,f):
     if s[0]=='v':o=vid(s,i);look,ex=s[3],s[4]
     else:o=still(s,i/n,t);look,ex=s[5],s[6]
     if SOFT:
-        o=grade2(o,look,s[1]);return snow(o,t*.6,.55) if look=='snow' else o
+        o=grade2(o,look,s[1]);return snow(o,t*.6,.55) if look=='snow' and not CALM else o
     if look=='snow':o=snow(o,t,.75)
     return grade(o,look,ex)
 def shift(o,dx,k):
@@ -278,9 +289,10 @@ if STORY:
     BIG=caps('NEW MEMORIES',900)[0];E2=caps("HERE'S TO",430)[0];E3=caps('2027',330)[0];SHITA=caps('MEMORIES',920)[0];BYE,HI=caps('GOODBYE',560)[0],caps('WELCOME',560)[0]
     AF=lambda q:ImageFont.truetype('fonts/Anton-Regular.ttf',q)
     TOP,MID=caps('ONE LAST LOOK AT',620)[0],caps('2026',620)[0]
-    AT=lambda k:ST[[s[1] for s in S].index(k)]
-    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in(('Some days stay with you',800,'trees','68500156'),('Some nights never fade',780,'b081872c','3d4fdcd1'),('Thank you for every moment',860,'aerial','ring'))]
-    CNT=[(caps(t,w)[0],AT(k)) for t,w,k in(('3',300,'ec9377c2'),('2',300,'f2029433'),('1',200,'1b3300f7'))]
+    AT=lambda k:ST[[s[1] for s in S].index(k)] if k in[s[1] for s in S] else 0
+    CP=(('Some days stay with you',800,'fcc8d4a2','716951d6'),('Some nights never fade',780,'b081872c','5129f9e1'),('Thank you for every moment',860,'aerial','ec9377c2')) if CALM else None
+    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in CP or (('Some days stay with you',800,'trees','68500156'),('Some nights never fade',780,'b081872c','3d4fdcd1'),('Thank you for every moment',860,'aerial','ring'))]
+    CNT=[(caps(t,w)[0],AT('ec9377c2')+6+22*q) for q,(t,w) in enumerate((('3',300),('2',300),('1',200)))] if CALM else [(caps(t,w)[0],AT(k)) for t,w,k in(('3',300,'ec9377c2'),('2',300,'f2029433'),('1',200,'1b3300f7'))]
 def roll(q): # 2026 -> 2027, the last digit rolls over
     F=AF(430);w=F.getlength('2027');x=W/2-w/2;l=x+F.getlength('202');x0,y0,x1,y1=F.getbbox('0');c=y1-y0;h=int(c*1.25);m=(h-c)/2
     A=Image.new('L',(W,h));d=ImageDraw.Draw(A);d.text((x,m-y0),'202',font=F,fill=255)
@@ -294,24 +306,26 @@ def sparks(o,t,amt): # slow golden bokeh
         cv2.circle(L,(int((x0+25*np.sin(t*.8+ph))*8),int(((y0+t*(35+90*z))%H)*8)),int((2+7*z*z)*8),float((.35+.4*(1-z))*(.6+.4*np.sin(t*3+ph))),-1,cv2.LINE_AA,3)
     return 1-(1-np.clip(o,0,1))*(1-cv2.GaussianBlur(L,(0,0),1.6)[...,None]*amt*np.array([.35,.75,1.],np.float32))
 def story(o,j,i,f):
-    o=put(o,TOP,560,fade(f,14,94),rise=14*(1-sm((f-14)/26)))
-    o=put(o,MID,825,fade(f,24,94),rise=20*(1-sm((f-24)/28)),blur=8*(1-sm((f-24)/20)))
+    o=put(o,TOP,560,fade(f,8,80 if CALM else 94),rise=14*(1-sm((f-14)/26)))
+    o=put(o,MID,825,fade(f,18 if CALM else 24,80 if CALM else 94),rise=20*(1-sm((f-24)/28)),blur=8*(1-sm((f-24)/20)))
     for m,a,b in CAP:o=put(o,m,1370,fade(f,a,b,14,12),rise=12*(1-sm((f-a)/22)))
     for m,a in CNT:
         t=f-a
-        if 0<=t<40:
+        if 0<=t<(22 if CALM else 40):
             z=1.12-.12*sm(t/14);h=m.shape[0]*2;b=np.pad(m,((m.shape[0]//2,)*2,(0,0)));h=b.shape[0]
-            o=put(o,cv2.warpAffine(b,np.array([[z,0,W/2*(1-z)],[0,z,h/2*(1-z)]]),(W,h)),900,sm((t+1)/7)*sm((36-t)/9))
+            o=put(o,cv2.warpAffine(b,np.array([[z,0,W/2*(1-z)],[0,z,h/2*(1-z)]]),(W,h)),900,sm((t+1)/7)*sm(((22 if CALM else 36)-t)/(6 if CALM else 9)))
     if S[j][1]=='6f0ae906':                                     # red word in the sky, branches in front
         a=fade(i,XD,S[j][2]*BF-2,20,16);z=1.04-.04*sm((i-XD)/40)+.0004*i;h=SHITA.shape[0];y=int(470-h/2)
         L=np.zeros((H,W),np.float32);L[y:y+h]=SHITA;L=cv2.warpAffine(L,np.array([[z,0,W/2*(1-z)],[0,z,470*(1-z)]]),(W,H))
         l=o@np.array([.114,.587,.299],np.float32);sky=np.clip((l-.50)/.22,0,1);L=(L*sky*a)[...,None]
         o=o*(1-L)+L*np.array([.10,.05,.62],np.float32)
     if j==END:
+        if CALM:i=i*1.45
         o=sparks(o,f/30,.8);t=i-28;z=1.05-.05*sm(t/40)+.0003*i;h=BIG.shape[0]
         o=put(o,cv2.warpAffine(BIG,np.array([[z,0,W/2*(1-z)],[0,z,h/2*(1-z)]]),(W,h)),555,sm(t/18),rise=16*(1-sm(t/30)))
         o=put(o,E2,370,sm((i-16)/16),rise=10*(1-sm((i-16)/24)));o=put(o,E3,745,sm((i-48)/18),rise=10*(1-sm((i-48)/24)))
     if S[j][1]=='carousel':
+        if CALM:i=i*8/6                                         # same choreography in a shorter shot
         q=sm((i-36)/24);o=sparks(o,f/30,sm((i-48)/24))
         o=put(o,BYE,285,fade(i,-2,46,10,12));o=put(o,HI,285,fade(i,50,136,14,14),rise=12*(1-sm((i-50)/22)));o=put(o,roll(q),575,fade(i,-6,136,10,14))
         o=o+.10*np.exp(-((i-54)/9.)**2)
