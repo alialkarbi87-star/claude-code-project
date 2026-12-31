@@ -272,11 +272,11 @@ if EN:
     T1,_=caps('A DAY IN MOSCOW',860);T2=en('NEW YEAR 2027',50,14)
     BIG,_c=caps('MOSCOW',900,1100,.22);SHITA,_=caps('WINTER',860,1100,.22);E2=en('NEW YEAR 2027',58,14);SUBY=int(.78*_c+75)
 if STORY:
-    BIG=caps('2027',800)[0];E2=caps('HELLO',330)[0];SHITA=caps('WINTER',900)[0]
+    BIG=caps('NEW MEMORIES',900)[0];E2=caps("HERE'S TO",430)[0];E3=caps('2027',330)[0];SHITA=caps('MEMORIES',920)[0];BYE,HI=caps('GOODBYE',560)[0],caps('WELCOME',560)[0]
     AF=lambda q:ImageFont.truetype('fonts/Anton-Regular.ttf',q)
-    TOP,MID,LOW=caps('THE LAST DAYS OF',620)[0],caps('2026',620)[0],caps('IN MOSCOW',620)[0]
+    TOP,MID=caps('ONE LAST LOOK AT',620)[0],caps('2026',620)[0]
     AT=lambda k:ST[[s[1] for s in S].index(k)]
-    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in(('A city dressed in red',720,'trees','68500156'),('Then the lights came on',760,'b081872c','3d4fdcd1'),('One last show',520,'aerial','ring'))]
+    CAP=[(caps(t.upper(),w)[0],AT(a)+8,AT(b)+2) for t,w,a,b in(('Some days stay with you',800,'trees','68500156'),('Some nights never fade',780,'b081872c','3d4fdcd1'),('Thank you for every moment',860,'aerial','ring'))]
     CNT=[(caps(t,w)[0],AT(k)) for t,w,k in(('3',300,'ec9377c2'),('2',300,'f2029433'),('1',200,'1b3300f7'))]
 def roll(q): # 2026 -> 2027, the last digit rolls over
     F=AF(430);w=F.getlength('2027');x=W/2-w/2;l=x+F.getlength('202');x0,y0,x1,y1=F.getbbox('0');c=y1-y0;h=int(c*1.25);m=(h-c)/2
@@ -291,8 +291,8 @@ def sparks(o,t,amt): # slow golden bokeh
         cv2.circle(L,(int((x0+25*np.sin(t*.8+ph))*8),int(((y0+t*(35+90*z))%H)*8)),int((2+7*z*z)*8),float((.35+.4*(1-z))*(.6+.4*np.sin(t*3+ph))),-1,cv2.LINE_AA,3)
     return 1-(1-np.clip(o,0,1))*(1-cv2.GaussianBlur(L,(0,0),1.6)[...,None]*amt*np.array([.35,.75,1.],np.float32))
 def story(o,j,i,f):
-    o=put(o,TOP,500,fade(f,14,94),rise=14*(1-sm((f-14)/26)));o=put(o,LOW,1055,fade(f,38,94),rise=14*(1-sm((f-38)/26)))
-    o=put(o,MID,765,fade(f,24,94),rise=20*(1-sm((f-24)/28)),blur=8*(1-sm((f-24)/20)))
+    o=put(o,TOP,560,fade(f,14,94),rise=14*(1-sm((f-14)/26)))
+    o=put(o,MID,825,fade(f,24,94),rise=20*(1-sm((f-24)/28)),blur=8*(1-sm((f-24)/20)))
     for m,a,b in CAP:o=put(o,m,1370,fade(f,a,b,14,12),rise=12*(1-sm((f-a)/22)))
     for m,a in CNT:
         t=f-a
@@ -305,12 +305,13 @@ def story(o,j,i,f):
         l=o@np.array([.114,.587,.299],np.float32);sky=np.clip((l-.50)/.22,0,1);L=(L*sky*a)[...,None]
         o=o*(1-L)+L*np.array([.10,.05,.62],np.float32)
     if j==END:
-        o=sparks(o,f/30,.8);t=i-20;z=1.05-.05*sm(t/40)+.0003*i;h=BIG.shape[0]
-        o=put(o,cv2.warpAffine(BIG,np.array([[z,0,W/2*(1-z)],[0,z,h/2*(1-z)]]),(W,h)),640,sm(t/18),rise=16*(1-sm(t/30)))
-        o=put(o,E2,365,sm((i-42)/16),rise=10*(1-sm((i-42)/24)))
+        o=sparks(o,f/30,.8);t=i-28;z=1.05-.05*sm(t/40)+.0003*i;h=BIG.shape[0]
+        o=put(o,cv2.warpAffine(BIG,np.array([[z,0,W/2*(1-z)],[0,z,h/2*(1-z)]]),(W,h)),555,sm(t/18),rise=16*(1-sm(t/30)))
+        o=put(o,E2,370,sm((i-16)/16),rise=10*(1-sm((i-16)/24)));o=put(o,E3,745,sm((i-48)/18),rise=10*(1-sm((i-48)/24)))
     if S[j][1]=='carousel':
-        q=sm((i-14)/24);o=sparks(o,f/30,sm((i-26)/24));o=put(o,roll(q),520,fade(i,-6,136,10,14))
-        o=o+.10*np.exp(-((i-32)/9.)**2)
+        q=sm((i-36)/24);o=sparks(o,f/30,sm((i-48)/24))
+        o=put(o,BYE,285,fade(i,-2,46,10,12));o=put(o,HI,285,fade(i,50,136,14,14),rise=12*(1-sm((i-50)/22)));o=put(o,roll(q),575,fade(i,-6,136,10,14))
+        o=o+.10*np.exp(-((i-54)/9.)**2)
     return o
 def frame(f):
     j=max(k for k in range(len(S)) if ST[k]<=f);i=f-ST[j];rem=ST[j+1]-f

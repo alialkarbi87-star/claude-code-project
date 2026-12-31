@@ -113,6 +113,7 @@ if STORY: # countdown hits, a breath, then midnight bells
     for i,q in enumerate((58,60,62)):
         for m in(50,62,69):add(piano(m,2.5,1.),q*B,.17,0,.8)
         add(boom(),q*B,.30+.05*i,0,.5);add(bell(86),q*B,.09,0,.9)
+    add(boom(),66.6*B,.5,0,.5);add(riser(1.4),66.6*B-1.4,.16,0,.4)          # the year rolls over
     a,b=int((64*B-.22)*SR),int(64*B*SR);dry[a:b]*=.15
     for i,m in enumerate((74,81,86,89,93,98)*2):add(bell(m,3.),(64+i*.5)*B,.075,.5*(-1)**i,1.)
 dry+=drums
