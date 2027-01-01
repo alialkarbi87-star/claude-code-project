@@ -21,3 +21,7 @@ Add `REEL=short` to build the 30-second version, a faster cut in the Reels/TikTo
 
 The media files must keep the names used in `render.py` and `build.sh`.
 Preview single frames with `python render.py p preview.jpg 60 600 1400` once the clips are prepared.
+
+## Year recap with end credits
+
+`recap.sh` builds a 27-second vertical recap (`recap.py`): a wheel of words filled with photos, GOODBYE / WELCOME cards, then film credits beside a picture that changes every half second. Words, pictures and credits are the lists at the top of `recap.py`; the layout is described in `../templates/year-recap.md`.

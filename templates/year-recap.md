@@ -21,3 +21,5 @@ Look
 
 For a vertical 1080x1920 reel: keep the order, and either stack the photo above the credits or use the square layout centred on black.
 Needs about 12 pictures for the months and 30 or more for the credits. Places with no month can replace JAN to DEC.
+
+Vertical version: `moscow-reel/recap.sh` and `recap.py`.
