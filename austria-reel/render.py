@@ -97,6 +97,12 @@ E1,E2=ar('ذكريات لا تذوب',R,150),ar('فيينا  •  سالزبور
 LAB={'square':'فيينا','star':'قصر شونبرون','1b2_dom':'كاتدرائية شتيفان','wheel':'سوق الميلاد','eb727332' if PUB else 'ad3920ae':'سالزبورغ'}
 LY={'star':300,'ad3920ae':430}                              # label heights that keep faces clear
 LAB={k:ar(v,R,112) for k,v in LAB.items()}
+if os.environ.get('REEL_LANG','en')=='en':
+    two=lambda a,p,b,q:np.vstack([en(a,p,12),en(b,q,12)])
+    T1,T2=two('WINTER IN',76,'AUSTRIA',150),en('VIENNA  &  SALZBURG',44,10)
+    E1,E2=two('MEMORIES THAT',72,'NEVER MELT',112),en('VIENNA  &  SALZBURG',44,10)
+    X={'square':'VIENNA','star':'SCHÖNBRUNN','1b2_dom':"ST. STEPHEN'S CATHEDRAL",'wheel':'CHRISTMAS MARKET','eb727332':'SALZBURG','ad3920ae':'SALZBURG'}
+    LAB={k:en(X[k],62,6) for k in LAB}
 def snow(o,t,amt):
     r=np.random.default_rng(11);L=np.zeros((H,W),np.float32)
     for _ in range(130):
@@ -109,13 +115,13 @@ def frame(f):
     if j and i<XF:
         a=sm((i+1)/(XF+1));o=np.sqrt(shot(j-1,f)**2*(1-a)+o**2*a)                    # dissolve in linear light
     if f<ST[1]+XF:
-        o=put(o,T1,1230,fade(f,14,ST[1]-4,20),22*(1-sm((f-14)/28)),8*(1-sm((f-14)/22)));o=put(o,T2,1395,fade(f,28,ST[1]-4,20))
+        o=put(o,T1,1210,fade(f,14,ST[1]-4,20),22*(1-sm((f-14)/28)),8*(1-sm((f-14)/22)));o=put(o,T2,1420,fade(f,28,ST[1]-4,20))
     for k in(j,j-1):
         if k>=0 and names[k] in LAB:
             t=f-ST[k];o=put(o,LAB[names[k]],LY.get(names[k],1370),fade(t,7,min(ST[k+1]-ST[k],90)+2,12,10),14*(1-sm((t-7)/20)))
     if j==END:
         k=sm((i-10)/24);o=o*(1-.34*k*np.clip(1-yy/1000,0,1)[...,None]);o=snow(o,f/30,.8*k)
-        o=put(o,E1,400,sm((i-16)/20),20*(1-sm((i-16)/28)),8*(1-sm((i-16)/22)));o=put(o,E2,580,sm((i-34)/18))
+        o=put(o,E1,400,sm((i-16)/20),20*(1-sm((i-16)/28)),8*(1-sm((i-16)/22)));o=put(o,E2,610,sm((i-34)/18))
     g=np.random.default_rng(f).normal(0,.006,(H//2,W//2)).astype(np.float32);o=o+cv2.resize(g,(W,H))[...,None]
     o=o*sm((f+1)/14)*(sm((TOT-1-f)/22) if f>TOT-24 else 1)
     return (np.clip(o,0,1)*255+.5).astype(np.uint8)

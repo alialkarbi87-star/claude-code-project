@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Usage: MEDIA_DIR=/path/to/originals [REEL=family|public] ./build.sh   (PREP=1: only prepare clips)
+# Usage: MEDIA_DIR=/path/to/originals [REEL=family|public] [REEL_LANG=en|ar] ./build.sh   (PREP=1: only prepare clips)
 set -euo pipefail
 cd "$(dirname "$0")"
-export MEDIA_DIR="${MEDIA_DIR:-media}" REEL="${REEL:-family}"
+export MEDIA_DIR="${MEDIA_DIR:-media}" REEL="${REEL:-family}" REEL_LANG="${REEL_LANG:-en}"
 PY="${PYTHON:-python3}"
 prep() { # name file start duration speed  (stabilised, 1080x1920 at 30 fps)
   [ ! -d "fr/$1" ] || return 0
@@ -32,4 +32,4 @@ printf "file 'seg_%04d.mp4'\n" 0 $PART $((2 * PART)) $((3 * PART)) > l.txt
 ffmpeg -v error -y -f concat -i l.txt -i music.wav -af "loudnorm=I=-15:TP=-1.5:LRA=11" -ar 48000 \
   -c:v libx264 -preset medium -crf 18 -maxrate 16M -bufsize 24M -pix_fmt yuv420p \
   -vf "scale=out_color_matrix=bt709:out_range=tv" -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-  -c:a aac -b:a 256k -movflags +faststart -shortest "austria_$REEL.mp4"
+  -c:a aac -b:a 256k -movflags +faststart -shortest "austria_${REEL}_$REEL_LANG.mp4"

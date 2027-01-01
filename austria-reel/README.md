@@ -1,11 +1,11 @@
-# شتاء النمسا
+# Winter in Austria
 
 A 45-second vertical reel (1080×1920, 30 fps) of Vienna and Salzburg in the snow, in two cuts set to the same music.
 
 - `REEL=family` (default): all the people shots
 - `REEL=public`: places only, people seen from behind or far away
 
-`render.py` holds both shot lists, camera moves, grade and Arabic titles; `music.py` synthesizes an original waltz; `build.sh` stabilizes the clips, renders and exports `austria_family.mp4` or `austria_public.mp4`. Fonts come from `../moscow-reel/fonts`. The original photos and clips, and the finished videos, are not in this repository.
+`render.py` holds both shot lists, camera moves, grade and titles (English, or Arabic with `REEL_LANG=ar`); `music.py` synthesizes an original waltz; `build.sh` stabilizes the clips, renders and exports `austria_family_en.mp4` or `austria_public_en.mp4`. Fonts come from `../moscow-reel/fonts`. The original photos and clips, and the finished videos, are not in this repository.
 
 ## Build
 
